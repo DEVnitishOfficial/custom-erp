@@ -1,0 +1,23 @@
+# The dev bench, created by development/installer.py. Never committed:
+# frappe, erpnext and india_compliance are downloaded by bench, and our backend app
+# (apps/custom_erp_backend) has its own repo, custom-erp-backend.
+development/frappe-bench/
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+
+# Node.js / Next.js (web/)
+node_modules/
+.next/
+
+# Editors and OS files
+.idea/
+*.code-workspace
+.DS_Store
+Thumbs.db
