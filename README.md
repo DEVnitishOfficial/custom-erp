@@ -32,7 +32,7 @@ custom-erp/                          ← this repo
 │       │   ├── frappe/              ┐
 │       │   ├── erpnext/             ├ downloaded by bench, never edited
 │       │   ├── india_compliance/    ┘
-│       │   └── custom_erp_backend/  ← the custom-erp-backend repo (coming)
+│       │   └── custom_erp_backend/  ← the custom-erp-backend repo, cloned here
 │       └── sites/                   site data and settings
 ├── web/                             Next.js frontend (coming)
 ├── apps.json                        apps and versions bench installs
@@ -100,6 +100,8 @@ VS Code (on your laptop)
 4. Open the folder from the WSL terminal: `code .`
 5. In VS Code, open the Command Palette (`Ctrl+Shift+P`) and run **Dev Containers: Reopen in Container**. The first time takes a while: it downloads the images, which take about 4.5 GB of disk space.
 
+Tip: in VS Code settings, turn off **`dev.containers.copyGitConfig`**. Otherwise VS Code copies your Windows git identity into the container, which may not be your work identity.
+
 You are inside the container when the bottom-left corner of VS Code shows **"Dev Container: custom-erp"**. Run all `bench` commands there, not in a plain WSL terminal: the database and Redis can only be reached from inside the containers.
 
 ### Create the bench and the dev site (first time only)
@@ -111,6 +113,22 @@ python installer.py -j /workspace/apps.json -t v16.65.0 -s dev.localhost
 - `-j` the apps to install (`apps.json`), `-t` the Frappe version, `-s` the site name.
 - It takes 15–25 minutes. It downloads the apps, installs Python and Node packages, builds assets, turns on developer mode, and creates the site `dev.localhost` with all apps installed.
 - If it fails halfway, delete `development/frappe-bench/` before running it again. Otherwise the installer skips the bench setup and reuses the broken bench.
+
+### Add our backend app (first time only)
+Our Frappe app lives in its own repo, [custom-erp-backend](https://github.com/Tyloones-Development/custom-erp-backend). Clone it into the bench and install it on the site:
+```bash
+cd /workspace/development/frappe-bench
+bench get-app git@github.com:Tyloones-Development/custom-erp-backend.git --branch main
+bench --site dev.localhost install-app custom_erp_backend
+
+# set your work git identity for this repo too
+cd apps/custom_erp_backend
+git config --local user.name "Your Name"
+git config --local user.email "you@tyloones.com"
+```
+- If your SSH config uses a host alias for your work key (for example `github-work`), use it instead of `github.com`.
+- If `bench start` is already running, restart it after installing the app. Otherwise the website fails with `No module named 'custom_erp_backend'`.
+- The app is not in `apps.json` yet. The repo is private, and the server image build will need an access token to download it. We will add it when we set up deployment.
 
 ### Start ERPNext (every day)
 ```bash
@@ -145,5 +163,5 @@ To take a newer version from frappe_docker, compare the files at the new commit,
 
 - [x] Dev container files and pinned versions
 - [x] Create the bench and the dev site
-- [ ] Create the `custom_erp_backend` app (repo `custom-erp-backend`)
+- [x] Create the `custom_erp_backend` app (repo `custom-erp-backend`)
 - [ ] Next.js frontend skeleton in `web/`, and a local proxy

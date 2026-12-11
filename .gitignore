@@ -17,6 +17,7 @@ node_modules/
 .next/
 
 # Editors and OS files
+*.session.sql
 .idea/
 *.code-workspace
 .DS_Store
