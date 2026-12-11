@@ -45,7 +45,7 @@ custom-erp/                          ← this repo
 
 | Component | Version | Set in |
 | --- | --- | --- |
-| Frappe | v16.65.0 | the bench creation command (coming in the next setup step) |
+| Frappe | v16.65.0 | the installer command (`-t v16.65.0`, see Getting started) |
 | ERPNext | v16.63.0 | `apps.json` |
 | India Compliance | v16.12.0 | `apps.json` |
 | Bench image (Python 3.14, Node 24) | `frappe/bench:v5.31.1` | `.devcontainer/docker-compose.yml` |
@@ -100,8 +100,27 @@ VS Code (on your laptop)
 4. Open the folder from the WSL terminal: `code .`
 5. In VS Code, open the Command Palette (`Ctrl+Shift+P`) and run **Dev Containers: Reopen in Container**. The first time takes a while: it downloads the images, which take about 4.5 GB of disk space.
 
-### Create the bench and the dev site
-Coming in the next setup step.
+You are inside the container when the bottom-left corner of VS Code shows **"Dev Container: custom-erp"**. Run all `bench` commands there, not in a plain WSL terminal: the database and Redis can only be reached from inside the containers.
+
+### Create the bench and the dev site (first time only)
+In a VS Code terminal inside the container:
+```bash
+cd /workspace/development
+python installer.py -j /workspace/apps.json -t v16.65.0 -s dev.localhost
+```
+- `-j` the apps to install (`apps.json`), `-t` the Frappe version, `-s` the site name.
+- It takes 15–25 minutes. It downloads the apps, installs Python and Node packages, builds assets, turns on developer mode, and creates the site `dev.localhost` with all apps installed.
+- If it fails halfway, delete `development/frappe-bench/` before running it again. Otherwise the installer skips the bench setup and reuses the broken bench.
+
+### Start ERPNext (every day)
+```bash
+cd /workspace/development/frappe-bench
+bench use dev.localhost     # first time only: makes it the default site
+bench start
+```
+Open **http://dev.localhost:8000** and log in as `Administrator` with the password `admin`. Press `Ctrl+C` in the terminal to stop.
+
+Closing the dev container window stops all containers and frees their memory. Your bench and database are kept on disk for next time.
 
 ## Rules
 
@@ -125,6 +144,6 @@ To take a newer version from frappe_docker, compare the files at the new commit,
 ## Setup progress
 
 - [x] Dev container files and pinned versions
-- [ ] Create the bench and the dev site
+- [x] Create the bench and the dev site
 - [ ] Create the `custom_erp_backend` app (repo `custom-erp-backend`)
 - [ ] Next.js frontend skeleton in `web/`, and a local proxy
