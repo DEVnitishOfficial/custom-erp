@@ -1,0 +1,29 @@
+# custom-erp documentation
+
+This folder explains **what we are building, how it fits together, and why we made each choice**. To install and run the project, see the [README at the repo root](../README.md).
+
+| Document | Read it to learn |
+| --- | --- |
+| [01 – Overview](01-overview.md) | What the product is, the Phase 1 and Phase 2 goals, and the ground rules |
+| [02 – Architecture](02-architecture.md) | The two repositories, the containers, how a request travels, and the planned production layout |
+| [03 – Development environment](03-dev-environment.md) | The dev container in detail: services, ports, volumes, the installer, pinned versions, and where the files came from |
+| [04 – Backend app](04-backend-app.md) | Our Frappe app `custom_erp_backend`: what goes in it, its APIs, and how to add new ones |
+| [05 – Frontend](05-frontend.md) | The Next.js app: structure, the Lumen design tokens, and how login, sessions and CSRF work |
+| [06 – Decisions](06-decisions.md) | Every decision so far, with its reason and the alternatives we rejected |
+| [07 – Git workflow](07-git-workflow.md) | Branches, pull requests, commit identity, and merge order between the two repos |
+
+## Words used in these documents
+
+| Word | Meaning |
+| --- | --- |
+| **Frappe** | The Python web framework ERPNext is built on. It provides users, permissions, the database layer, the REST API and the Desk UI. |
+| **ERPNext** | The ERP application (selling, buying, stock, accounts, ...) built on Frappe. |
+| **India Compliance** | A Frappe app for Indian GST, e-invoice, e-way bill, GSTR-1 and TDS. |
+| **App** | A Frappe package of code (for example `erpnext`). Apps are installed into a bench, then onto a site. |
+| **Bench** | Both the command-line tool (`bench`) and the folder it manages (`frappe-bench/`), which holds the apps and the sites. |
+| **Site** | One database plus its settings. Our dev site is `dev.localhost`. |
+| **DocType** | Frappe's definition of a document type, such as Sales Order: its fields, permissions and Python logic. |
+| **Desk** | Frappe's built-in admin UI at `/desk`. |
+| **Dev container** | A Docker container that VS Code works inside, with all tools preinstalled. |
+| **Lumen** | Our UI design (39 screens): Inter font, plum and rose colours. |
+| **O2C / P2P** | Order to cash (selling) and procure to pay (buying). |
