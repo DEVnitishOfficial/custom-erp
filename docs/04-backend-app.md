@@ -1,0 +1,114 @@
+# 04 – Backend app: `custom_erp_backend`
+
+## What it is
+
+`custom_erp_backend` is **our own Frappe app**, in the repo [custom-erp-backend](https://github.com/Tyloones-Development/custom-erp-backend). Every backend change we make goes here: APIs for the frontend, new DocTypes, hooks, and customizations of standard ERPNext documents.
+
+We never edit `frappe`, `erpnext` or `india_compliance`. Those apps are downloaded by bench and get replaced on every upgrade, so any edit there would be lost and would block upgrades.
+
+In development it sits at `development/frappe-bench/apps/custom_erp_backend/`, cloned from its own repo (see [02 – Architecture](02-architecture.md)).
+
+## Required apps
+
+In `custom_erp_backend/hooks.py`:
+
+```python
+required_apps = ["erpnext", "india_compliance"]
+```
+
+When the app is installed on a site, Frappe first installs these two if they are missing. So our code can always rely on ERPNext and India Compliance being there.
+
+## Folder structure
+
+```
+custom_erp_backend/                 ← repo root (bench installs apps from here)
+├── custom_erp_backend/             ← the Python package
+│   ├── api/                        APIs for the Next.js frontend (one file per area)
+│   │   └── session.py              who is logged in, CSRF token
+│   ├── hooks.py                    how the app plugs into Frappe (events, overrides, fixtures)
+│   ├── modules.txt                 the app's modules ("Custom Erp Backend")
+│   ├── patches.txt  patches/       data migration patches
+│   ├── custom_erp_backend/         the default module (DocTypes go here)
+│   ├── config/  public/  templates/  www/
+│   └── __init__.py                 app version
+├── pyproject.toml
+├── .pre-commit-config.yaml         ruff, eslint, prettier, pyupgrade
+├── LICENSE                         MIT
+└── README.md
+```
+
+## APIs
+
+Our APIs live in `custom_erp_backend/api/`, one file per area. Each becomes a URL:
+
+```
+custom_erp_backend/api/session.py → get_session_info()
+      ↓
+/api/method/custom_erp_backend.api.session.get_session_info
+```
+
+| Method | URL | Returns |
+| --- | --- | --- |
+| GET | `/api/method/custom_erp_backend.api.session.get_session_info` | Logged out: `{"user": "Guest"}`. Logged in: `user`, `full_name`, `csrf_token`. |
+
+**Why `get_session_info` exists:** for a logged-in user, Frappe accepts POST, PUT and DELETE only with the session's CSRF token in the header `X-Frappe-CSRF-Token` (checked in `frappe/auth.py`, `validate_csrf_token`). Desk gets the token from its own page HTML. Our Next.js frontend has no such page, so it asks this API. The token comes from Frappe's own `frappe.sessions.get_csrf_token()`.
+
+### We do not wrap standard ERPNext data
+
+For standard documents (Customer, Item, Sales Order, ...), the frontend uses **Frappe's built-in API**. It already checks permissions and runs ERPNext's validations:
+
+| Need | Built-in API |
+| --- | --- |
+| List documents | `GET /api/resource/Sales Order?fields=[...]&filters=[...]` |
+| Read one document | `GET /api/resource/Sales Order/SO-0001` |
+| Create / update | `POST` / `PUT /api/resource/Sales Order` |
+| Make the next document in a chain | `POST /api/method/erpnext.selling.doctype.quotation.quotation.make_sales_order` with `source_name` |
+
+We write our own API only when the built-in ones are not enough: combining several calls into one for a screen, or logic ERPNext does not have.
+
+### How to add an API
+
+1. Pick or create a file in `custom_erp_backend/api/`, for example `selling.py`.
+2. Write a function with the `@frappe.whitelist()` decorator:
+   ```python
+   import frappe
+
+   @frappe.whitelist(methods=["GET"])
+   def get_sales_summary(customer: str) -> dict:
+       """Short description of what it returns and who uses it."""
+       frappe.has_permission("Customer", "read", customer, throw=True)
+       ...
+   ```
+   - `methods=["GET"]` for reading, `methods=["POST"]` for changing data.
+   - Add `allow_guest=True` **only** if logged-out users must call it.
+   - Check permissions for anything the user should not see.
+3. Call it at `/api/method/custom_erp_backend.api.selling.get_sales_summary`. No restart is needed in developer mode; restart `bench start` if it does not show up.
+4. Add it to the API table in this page and in the backend repo's README.
+
+## Customizing standard ERPNext documents
+
+When a client needs an extra field or a changed property on a standard DocType (for example a "Delivery Slot" field on Sales Order):
+
+1. Add it in Desk with **Customize Form**. It is stored in the database (as a Custom Field or Property Setter), not in ERPNext's code.
+2. Ship it with our app as **fixtures**: list it under `fixtures` in `hooks.py`, then run
+   ```bash
+   bench --site dev.localhost export-fixtures --app custom_erp_backend
+   ```
+   This writes JSON files into our app. On other sites, `bench migrate` loads them.
+
+Per-client customizations will need their own approach (for example one fixtures set per client). We will decide that with the first client.
+
+## New DocTypes
+
+With developer mode on, create the DocType in Desk and set its **Module** to `Custom Erp Backend`. Frappe writes its files (`.json`, `.py`, `.js`) into `custom_erp_backend/custom_erp_backend/doctype/<name>/`, and they get committed with the app.
+
+## Code checks
+
+The app uses `pre-commit` (ruff, eslint, prettier, pyupgrade). Turn it on once per clone:
+
+```bash
+cd /workspace/development/frappe-bench/apps/custom_erp_backend
+pre-commit install
+```
+
+After that, each `git commit` checks and formats the changed files.

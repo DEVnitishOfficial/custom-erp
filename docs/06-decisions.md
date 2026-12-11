@@ -1,0 +1,151 @@
+# 06 – Decisions
+
+Every decision so far, with **why** we made it and what we rejected. Newest open questions are at the top.
+
+When you make a new decision, add it here with the date, the reason, and the alternatives.
+
+---
+
+## Open: how screens are built
+
+**Status:** open, to decide with the team before the first Phase 1 screen.
+
+**The problem:** a Sales Order has 172 fields, plus 112 fields per item row (counted on our dev site). ERPNext's Desk reacts as you type (pick an item → price, tax and stock appear) with about 7,000 lines of JavaScript (`sales_order.js`, `transaction.js`, `taxes_and_totals.js`). That code only runs inside Desk; our Next.js app does not get it.
+
+| | A. Hand-built | B. Metadata-driven | C. Hybrid |
+| --- | --- | --- | --- |
+| How | Each screen written by hand with fixed fields | One generic engine reads the form definition (`frappe.desk.form.load.getdoctype`) and draws any form or list | The engine draws forms and lists; key screens get a hand-designed layout file |
+| Lumen design | Exact | Generic | Exact on key screens |
+| Same fields as ERPNext | Only what we code | Always | Always |
+| A client adds a field in Customize Form | Code change | Appears by itself | Appears by itself |
+| Phase 1 effort | High, repeated per screen | High once | Medium |
+
+**In every option**, the "react as you type" behaviour comes from **ERPNext's server functions**, not copied JavaScript: `erpnext.stock.get_item_details.get_item_details` for item price, tax and stock, and the server's own total and tax calculation (`calculate_taxes_and_totals`) when a document is saved.
+
+**Current recommendation:** C, the hybrid.
+
+---
+
+## D01 – Build on ERPNext v16 with India Compliance
+
+**Date:** 2026-12-09 · **Status:** decided
+
+- **Decision:** use ERPNext v16 as the ERP, with the India Compliance app.
+- **Why:** ERPNext already has selling, buying, stock and accounts. Since ERPNext v14, Indian GST features are not in ERPNext itself but in India Compliance: e-invoice, e-way bill, GSTR-1, GST templates, TDS categories.
+- **Rejected:** writing our own ERP (years of work); ERPNext without India Compliance (no GST compliance).
+
+## D02 – Keep ERPNext standard, change only the design
+
+**Date:** 2026-12-10 · **Status:** decided
+
+- **Decision:** keep ERPNext's flows, DocTypes, fields and forms. We build a new frontend in the Lumen design. Backend changes and new screens come only when a client needs them.
+- **Why:** clients get proven ERP behaviour; upgrades stay possible; our effort goes into the experience.
+- **Consequence:** we never edit `frappe`, `erpnext` or `india_compliance`. Changes go into `custom_erp_backend`, or into Customize Form plus fixtures.
+
+## D03 – Develop in frappe_docker's dev container
+
+**Date:** 2026-12-10 · **Status:** decided
+
+- **Decision:** local development runs in a VS Code dev container based on [frappe_docker](https://github.com/frappe/frappe_docker)'s `devcontainer-example`.
+- **Why:** frappe_docker is Frappe's official Docker setup, also used for production. Everyone gets the same versions; onboarding takes minutes; the laptop stays clean.
+- **Rejected:** installing bench directly on each laptop (slow, every laptop different, far from production).
+
+## D04 – Two repositories
+
+**Date:** 2026-12-10 · **Status:** decided
+
+- **Decision:** `custom-erp` (dev setup, frontend, docs, later deployment) and `custom-erp-backend` (our Frappe app).
+- **Why:** bench installs a Frappe app from the **top level of its git repo**, both with `bench get-app` in development and through `apps.json` when building a server image. Our app also has to live inside the bench (`apps/`), while the setup that creates the bench must live outside it.
+- **Rejected:** one repo. Possible, but every developer would have to link the app into the bench by hand on every new bench, and building the server image would need our own build script instead of frappe_docker's.
+
+## D05 – App name `custom_erp_backend`
+
+**Date:** 2026-12-10 · **Status:** decided, permanent
+
+- **Decision:** the Frappe app is called `custom_erp_backend`.
+- **Why:** it matches the repo name. The name is permanent: it appears in the database, in fixture files and in every API URL (`/api/method/custom_erp_backend...`).
+
+## D06 – Pin exact versions
+
+**Date:** 2026-12-10 · **Status:** decided
+
+- **Decision:** pin exact releases: Frappe v16.65.0, ERPNext v16.63.0, India Compliance v16.12.0, bench image v5.31.1, MariaDB 11.8, Redis 8.6-alpine. (Full table in [03 – Development environment](03-dev-environment.md#pinned-versions).)
+- **Why:** every developer and every server runs the same code. A branch like `version-16` changes every week, so two people setting up a week apart would get different versions.
+- **MariaDB and Redis** use the same versions as frappe_docker's production compose files, so development matches production.
+
+## D07 – Open the whole repo in the dev container
+
+**Date:** 2026-12-10 · **Status:** decided
+
+- **Decision:** `workspaceFolder` is `/workspace` (the repo root), not frappe_docker's default `/workspace/development`. So `.vscode/` sits at the repo root, with paths pointing to `development/frappe-bench`.
+- **Why:** developers need to see `web/`, `docs/` and the README, not only the bench.
+
+## D08 – SSH keys mounted read-only; don't copy the host's git identity
+
+**Date:** 2026-12-10/11 · **Status:** decided
+
+- **Decision:** mount `~/.ssh` into the container **read-only**, and turn off `dev.containers.copyGitConfig`.
+- **Why:** git in the container needs your key to clone and push, but the container should not be able to change it. VS Code by default copies the host's global git identity into the container. On a shared laptop that was someone else's identity, and commits would have gone out under the wrong name.
+
+## D09 – Docker Desktop
+
+**Date:** 2026-12-10 · **Status:** decided
+
+- **Decision:** use Docker Desktop on Windows (with WSL integration) and macOS.
+- **Why:** it is free for companies under 250 employees and under USD 10 million yearly revenue, which covers Tyloones. If that changes, Docker Engine (free) works with the same project files.
+
+## D10 – Backend app not in `apps.json` yet
+
+**Date:** 2026-12-11 · **Status:** decided for now
+
+- **Decision:** developers add `custom_erp_backend` with `bench get-app` (see the README). It is not listed in `apps.json` yet.
+- **Why:** both repos are private. Building the server image from `apps.json` needs a GitHub access token to download a private repo. We will set that up together with deployment.
+
+## D11 – One address through a proxy (Caddy)
+
+**Date:** 2026-12-11 · **Status:** decided
+
+- **Decision:** the browser uses one address, `http://localhost:8080`. A Caddy proxy sends Frappe's paths to Frappe and everything else to Next.js, and sets `X-Frappe-Site-Name`.
+- **Why:** Frappe's session cookie (`sid`) is only sent back to the address that set it. With Next.js and Frappe on different ports, the frontend's API calls would not be logged in, and CORS would block them. Production will use the same pattern on one domain.
+- **Why Caddy:** a short, readable config file and a small image.
+- **Consequence:** `/login` on port 8080 is our Next.js page. Frappe's own login page stays at `http://dev.localhost:8000/login`.
+- **Rejected:** CORS between two addresses (cookie problems and more configuration); serving Next.js through Frappe (mixes two very different apps).
+
+## D12 – Next.js in its own container, Debian image, npm
+
+**Date:** 2026-12-11 · **Status:** decided
+
+- **Decision:** Next.js runs in a separate `web` container, using `node:24.24.0-bookworm-slim`, with npm.
+- **Why its own container:** production will also run the frontend separately from Frappe.
+- **Why Debian, not Alpine:** the `frappe` container is Debian too. Packages with native binaries (Tailwind's engine, for example) installed in one container then also work in the other.
+- **Why npm:** it comes with Node; nothing extra to install. (pnpm is faster but adds a tool for everyone.)
+- **User `node` (uid 1000):** same uid as `frappe`, so files belong to the same user on disk.
+
+## D13 – Next.js app setup
+
+**Date:** 2026-12-11 · **Status:** decided
+
+- **Decision:** Next.js 16.5.1 with TypeScript, App Router, Tailwind CSS 4 and a `src/` folder. The Lumen tokens (Inter, colours, corners) are Tailwind theme values in `globals.css`.
+- **Why:** the current Next.js defaults; Tailwind lets us express the Lumen design as reusable classes.
+- **Also:** Next.js 16.5 generates an `AGENTS.md` (instructions for AI coding tools) on every `next dev`. We turned it off (`agentRules: false`, `experimental.agentUpgrade: false`), because it is not project documentation.
+
+## D14 – Backend API `get_session_info` for the CSRF token
+
+**Date:** 2026-12-11 · **Status:** decided
+
+- **Decision:** our first backend API returns the logged-in user and the session's CSRF token.
+- **Why:** Frappe rejects POST, PUT and DELETE from a logged-in user without the CSRF token. Desk reads it from its page HTML; our frontend has no such page. Without this API, the frontend could not log out or save anything.
+- **Rejected:** turning off Frappe's CSRF check (`ignore_csrf`), which would remove protection against cross-site request forgery.
+
+## D15 – Use Frappe's built-in API for standard documents
+
+**Date:** 2026-12-11 · **Status:** decided
+
+- **Decision:** the frontend reads and writes standard documents through Frappe's `/api/resource/...` and ERPNext's whitelisted functions (`make_sales_order`, `get_item_details`, ...). We write our own APIs only when those are not enough.
+- **Why:** the built-in API already applies permissions and ERPNext's validations, and stays in step with ERPNext upgrades.
+
+## D16 – Cloud for deployment
+
+**Date:** 2026-12-10 · **Status:** open
+
+- **Decision so far:** local development first. AWS, GCP and Azure are all possible; nothing we build may depend on one of them.
