@@ -1,7 +1,8 @@
 # Dev services for custom-erp.
 # Based on frappe_docker's devcontainer-example (see README.md, "Where these files come from").
 # Our changes: pinned image versions (MariaDB and Redis match frappe_docker's production
-# compose files), and unused example services (PostgreSQL, Cypress) removed.
+# compose files), unused example services (PostgreSQL, Cypress) removed, and two services
+# added for the frontend: web (Next.js) and proxy (Caddy).
 
 services:
   mariadb:
@@ -51,6 +52,29 @@ services:
       - ..:/workspace:cached
     working_dir: /workspace/development
     # Development ports are forwarded by devcontainer.json.
+
+  # Next.js frontend (web/). Starts the dev server on port 3000 by itself.
+  # Debian-based (not Alpine), like the frappe container, so node_modules installed in
+  # either container work in both. User "node" has uid 1000, the same as "frappe".
+  web:
+    image: docker.io/node:24.24.0-bookworm-slim
+    user: node
+    working_dir: /workspace/web
+    command: sh -c "npm install --no-audit --no-fund && npm run dev -- --hostname 0.0.0.0 --port 3000"
+    environment:
+      NEXT_TELEMETRY_DISABLED: 1
+    volumes:
+      - ..:/workspace:cached
+
+  # One address for the browser: http://localhost:8080. Routes are in Caddyfile.
+  proxy:
+    image: docker.io/caddy:2.11.9-alpine
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    ports:
+      - 8080:8080
+    depends_on:
+      - web
 
 volumes:
   mariadb-data:

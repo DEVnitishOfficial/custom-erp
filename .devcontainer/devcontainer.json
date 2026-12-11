@@ -1,7 +1,7 @@
 // Dev container for custom-erp.
 // Based on frappe_docker's devcontainer-example (see README.md, "Where these files come from").
 // Our changes: the name, workspaceFolder (the whole repo, not only development/),
-// and the SSH folder is mounted read-only.
+// the SSH folder is mounted read-only, and two extensions for the Next.js frontend.
 {
   "name": "custom-erp",
   "forwardPorts": [8000, 9000, 6787],
@@ -34,7 +34,10 @@
         "mtxr.sqltools-driver-mysql",
         "vue.volar",
         "esbenp.prettier-vscode",
-        "charliermarsh.ruff"
+        "charliermarsh.ruff",
+        // Frontend (web/)
+        "dbaeumer.vscode-eslint",
+        "bradlc.vscode-tailwindcss"
       ],
       "settings": {
         "remote.autoForwardPorts": true,

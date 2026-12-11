@@ -10,7 +10,7 @@ Tyloones' product built on **ERPNext v16**. ERPNext runs "headless" as the backe
 
 | Repository | What it holds |
 | --- | --- |
-| **custom-erp** (this one) | The development setup (dev container), `apps.json` (which apps and versions to install), the Next.js frontend in `web/` (coming), and later the deployment files |
+| **custom-erp** (this one) | The development setup (dev container), `apps.json` (which apps and versions to install), the Next.js frontend in `web/`, and later the deployment files |
 | **custom-erp-backend** | Our Frappe app, `custom_erp_backend`: our APIs, DocTypes, hooks and fixtures |
 
 Frappe, ERPNext and India Compliance are **not stored in either repo**. Bench downloads them at the versions pinned below.
@@ -23,7 +23,8 @@ Frappe, ERPNext and India Compliance are **not stored in either repo**. Bench do
 custom-erp/                          ← this repo
 ├── .devcontainer/
 │   ├── devcontainer.json            VS Code dev container settings
-│   └── docker-compose.yml           dev services: frappe, mariadb, redis-cache, redis-queue
+│   ├── docker-compose.yml           dev services: frappe, mariadb, redis-cache, redis-queue, web, proxy
+│   └── Caddyfile                    proxy routes: which paths go to Frappe, which to Next.js
 ├── .vscode/                         debug settings for Frappe (launch.json, tasks.json, settings.json)
 ├── development/
 │   ├── installer.py                 creates the bench and the dev site
@@ -34,7 +35,10 @@ custom-erp/                          ← this repo
 │       │   ├── india_compliance/    ┘
 │       │   └── custom_erp_backend/  ← the custom-erp-backend repo, cloned here
 │       └── sites/                   site data and settings
-├── web/                             Next.js frontend (coming)
+├── web/                             Next.js frontend (see web/README.md)
+│   └── src/
+│       ├── app/                     pages (/, /login) and the Lumen design tokens (globals.css)
+│       └── lib/frappe.ts            helper for calling Frappe
 ├── apps.json                        apps and versions bench installs
 ├── .gitattributes                   keeps LF line endings
 ├── .gitignore
@@ -51,28 +55,37 @@ custom-erp/                          ← this repo
 | Bench image (Python 3.14, Node 24) | `frappe/bench:v5.31.1` | `.devcontainer/docker-compose.yml` |
 | MariaDB | 11.8 | `.devcontainer/docker-compose.yml` |
 | Redis | 8.6-alpine | `.devcontainer/docker-compose.yml` |
+| Next.js (React 19, Tailwind CSS 4) | 16.5.1 | `web/package.json` |
+| Node.js for the `web` container | `node:24.24.0-bookworm-slim` | `.devcontainer/docker-compose.yml` |
+| Proxy | `caddy:2.11.9-alpine` | `.devcontainer/docker-compose.yml` |
 
 MariaDB and Redis use the same versions as frappe_docker's production files, so development matches production. To upgrade, change the version here and in the file named in the table, rebuild, and test.
 
 ## How the development environment works
 
 ```
-VS Code (on your laptop)
-    │  Dev Containers extension
-    ▼
-┌──────────────────────────────────┐
-│ frappe container                 │   ports 8000, 9000, 6787
-│ bench, Python 3.14, Node 24      │ ─────► your browser
-│ /workspace = this repo           │
-└───┬──────────────┬───────────┬───┘
-    ▼              ▼           ▼
-┌─────────┐ ┌─────────────┐ ┌─────────────┐
-│ mariadb │ │ redis-cache │ │ redis-queue │
-└─────────┘ └─────────────┘ └─────────────┘
- data kept in the Docker volume "mariadb-data"
+Browser: http://localhost:8080
+     │
+     ▼
+┌────────────────────────────────────┐
+│ proxy (Caddy), port 8080           │
+└────┬─────────────────────────┬─────┘
+     │ /api /assets /files     │ everything else
+     │ /desk /socket.io        │ (/, /login, ...)
+     ▼                         ▼
+┌─────────────────────┐   ┌─────────────────────┐
+│ frappe              │   │ web                 │
+│ bench, Python, Node │   │ Next.js dev server  │
+│ VS Code runs here   │   │ port 3000           │
+└────┬────────────────┘   └─────────────────────┘
+     ▼
+mariadb · redis-cache · redis-queue
+(database data is kept in the Docker volume "mariadb-data")
 ```
 
+- **One address for everything:** `http://localhost:8080`. The proxy sends Frappe's paths to the `frappe` container and everything else to Next.js. Because the browser sees one address, Frappe's login cookie (`sid`) works for both. With two addresses (3000 and 8000), the browser would not send the cookie to Next.js's API calls. Production will work the same way.
 - You write code in VS Code. It runs inside the `frappe` container, which has bench, Python and Node.
+- The `web` container starts the Next.js dev server by itself, and picks up file changes without a restart.
 - This repo is mounted into the container at `/workspace`, so files you change are the same files on your disk.
 - Your `~/.ssh` folder is mounted **read-only**, so git inside the container can clone and push with your own key.
 - The database keeps its data when containers are rebuilt. Only `docker volume rm` deletes it.
@@ -136,7 +149,17 @@ cd /workspace/development/frappe-bench
 bench use dev.localhost     # first time only: makes it the default site
 bench start
 ```
-Open **http://dev.localhost:8000** and log in as `Administrator` with the password `admin`. Press `Ctrl+C` in the terminal to stop.
+Press `Ctrl+C` in the terminal to stop.
+
+Then open:
+
+| Address | What you get |
+| --- | --- |
+| **http://localhost:8080** | Our Next.js frontend. Log in as `Administrator` with the password `admin`. |
+| http://localhost:8080/desk | ERPNext Desk (the standard admin screens), through the same proxy and login |
+| http://dev.localhost:8000 | Frappe directly, without the proxy, including Frappe's own login page |
+
+The Next.js dev server starts by itself with the dev container. To see its logs, run `docker logs -f custom-erp_devcontainer-web-1` in a WSL terminal. After `web/package.json` changes (for example after a `git pull`), run `npm install` in `/workspace/web`.
 
 Closing the dev container window stops all containers and frees their memory. Your bench and database are kept on disk for next time.
 
@@ -144,7 +167,8 @@ Closing the dev container window stops all containers and frees their memory. Yo
 
 1. **Never edit `apps/frappe`, `apps/erpnext` or `apps/india_compliance`.** Changes go into `custom_erp_backend`, or into Customize Form plus fixtures.
 2. **Keep ERPNext's standard flows, DocTypes and fields.** Change the design, not the business logic, unless a client needs it.
-3. **No secrets in git.** `.env` files are ignored. The passwords in `.devcontainer/` (MariaDB root `123`, site Administrator `admin`) are local development defaults and must never be used on a real server.
+3. **Frontend calls go through the proxy.** In Next.js, call relative URLs such as `/api/method/...`, never `http://localhost:8000`. Use the helpers in `web/src/lib/frappe.ts`.
+4. **No secrets in git.** `.env` files are ignored. The passwords in `.devcontainer/` (MariaDB root `123`, site Administrator `admin`) are local development defaults and must never be used on a real server.
 
 ## Where these files come from
 
@@ -152,8 +176,8 @@ Closing the dev container window stops all containers and frees their memory. Yo
 
 | File | Copied from | Our changes |
 | --- | --- | --- |
-| `.devcontainer/devcontainer.json` | `devcontainer-example/` | name; `workspaceFolder` is `/workspace` (the whole repo); SSH folder mounted read-only |
-| `.devcontainer/docker-compose.yml` | `devcontainer-example/` | pinned image versions; removed the PostgreSQL and Cypress examples |
+| `.devcontainer/devcontainer.json` | `devcontainer-example/` | name; `workspaceFolder` is `/workspace` (the whole repo); SSH folder mounted read-only; ESLint and Tailwind extensions |
+| `.devcontainer/docker-compose.yml` | `devcontainer-example/` | pinned image versions; removed the PostgreSQL and Cypress examples; added the `web` and `proxy` services |
 | `.vscode/*.json` | `development/vscode-example/` | paths point to `development/frappe-bench` |
 | `development/installer.py` | `development/installer.py` | none |
 
@@ -164,4 +188,5 @@ To take a newer version from frappe_docker, compare the files at the new commit,
 - [x] Dev container files and pinned versions
 - [x] Create the bench and the dev site
 - [x] Create the `custom_erp_backend` app (repo `custom-erp-backend`)
-- [ ] Next.js frontend skeleton in `web/`, and a local proxy
+- [x] Next.js frontend skeleton in `web/`, and a local proxy (login through Next.js works end to end)
+- [ ] Decide how screens are built (from ERPNext's form definitions, or by hand), then the first Phase 1 screens

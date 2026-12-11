@@ -1,0 +1,32 @@
+# Local development proxy: one address (http://localhost:8080) for Next.js and Frappe.
+# One address means the browser sends Frappe's session cookie (sid) to both.
+#
+#   /socket.io/*                  → Frappe realtime (frappe:9000)
+#   /api, /assets, /files, Desk   → Frappe web (frappe:8000)
+#   everything else               → Next.js (web:3000)
+#
+# Frappe picks the site from the X-Frappe-Site-Name header.
+
+{
+	auto_https off
+	admin off
+}
+
+:8080 {
+	handle /socket.io/* {
+		reverse_proxy frappe:9000 {
+			header_up X-Frappe-Site-Name dev.localhost
+		}
+	}
+
+	@frappe path /api/* /assets/* /files/* /private/files/* /desk /desk/* /app /app/* /printview /update-password /website_script.js
+	handle @frappe {
+		reverse_proxy frappe:8000 {
+			header_up X-Frappe-Site-Name dev.localhost
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}
