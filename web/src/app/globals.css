@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/*
+ * Lumen design tokens (from the design files).
+ * Each one becomes a Tailwind class, for example:
+ *   bg-brand, text-ink, text-muted, border-line, bg-surface-alt, rounded-card
+ */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /* Text */
+  --color-ink: #1c1420;
+  --color-ink-strong: #241129;
+  --color-muted: #4a404f;
+  --color-subtle: #6b6070;
+
+  /* Borders */
+  --color-line: #ddd7e0;
+  --color-line-soft: #ece8ee;
+
+  /* Lilac accents */
+  --color-lilac-400: #b39bb8;
+  --color-lilac-300: #c9b8ce;
+  --color-lilac-200: #dccfe0;
+
+  /* Primary (rose) */
+  --color-brand: #be3455;
+  --color-brand-dark: #9f1239;
+  --color-brand-darker: #7a1030;
+  --color-brand-light: #fb7f9b;
+  --color-brand-soft: #fecdd6;
+
+  /* Surfaces */
+  --color-surface: #ffffff;
+  --color-surface-alt: #f9f8fa;
+
+  /* Corners */
+  --radius-input: 8px;
+  --radius-card: 12px;
+  --radius-pill: 99px;
+}
+
+body {
+  background: var(--color-surface-alt);
+  color: var(--color-ink);
+}
