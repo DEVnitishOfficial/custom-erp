@@ -160,6 +160,7 @@ When you make a new decision, add it here with the date, the reason, and the alt
   - **Gaps in Lumen:** the designs are static. They have no hover, focus, dialog, toast, dropdown, loading or error states, and use slightly different colours for the same status. The system decides each of these once.
   - **Accessibility:** Radix gives keyboard use, focus handling and screen-reader support.
   - **Same approach as our juumeai frontend**, so the team already knows it.
+- **Libraries:** `radix-ui` (behaviour), `class-variance-authority` (variants), `lucide-react` (icons), `sonner` (toasts), `clsx` + `tailwind-merge` (`cn()`), all pinned to exact versions.
 - **Tokens:** the values are the ones measured from the Lumen screens. Where Lumen used two values for one meaning, we kept one (for example "Paid" green `#067647`, not `#166534`).
 - **Rejected:**
   - **Copying juumeai's `brand/` components as they are:** their look (gradients, Poppins headings) isn't Lumen, and their Input shows a "characters left" counter by default, which is wrong for GSTINs and amounts.

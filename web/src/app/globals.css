@@ -90,6 +90,7 @@
   --tracking-stat: -0.02em;
 
   /* ── Corners ──────────────────────────────────────────── */
+  --radius-check: 4px; /* checkboxes */
   --radius-input: 8px; /* inputs, buttons, menu items */
   --radius-nav: 10px; /* organisation switcher */
   --radius-card: 12px; /* cards, dialogs, panels */
@@ -104,6 +105,45 @@
 
   /* ── Motion ───────────────────────────────────────────── */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /*
+   * Open/close animations (ours). Radix sets data-state="open|closed" and
+   * waits for the closing animation before removing the element, e.g.
+   *   data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out
+   */
+  --animate-overlay-in: overlay-in 150ms var(--ease-standard);
+  --animate-overlay-out: overlay-out 120ms ease-in;
+  --animate-content-in: content-in 200ms var(--ease-standard); /* dialogs */
+  --animate-content-out: content-out 120ms ease-in;
+  --animate-pop-in: pop-in 150ms var(--ease-standard); /* menus, popovers, tooltips */
+  --animate-pop-out: pop-out 100ms ease-in;
+  --animate-sheet-in: sheet-in 250ms var(--ease-standard); /* side panels */
+  --animate-sheet-out: sheet-out 200ms ease-in;
+
+  @keyframes overlay-in {
+    from { opacity: 0; }
+  }
+  @keyframes overlay-out {
+    to { opacity: 0; }
+  }
+  @keyframes content-in {
+    from { opacity: 0; transform: scale(0.97); }
+  }
+  @keyframes content-out {
+    to { opacity: 0; transform: scale(0.97); }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: scale(0.97) translateY(-2px); }
+  }
+  @keyframes pop-out {
+    to { opacity: 0; transform: scale(0.97); }
+  }
+  @keyframes sheet-in {
+    from { transform: translateX(100%); }
+  }
+  @keyframes sheet-out {
+    to { transform: translateX(100%); }
+  }
 }
 
 /* Layout sizes used with arbitrary-value classes, e.g. w-(--sidebar-width). */

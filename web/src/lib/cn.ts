@@ -10,10 +10,20 @@ const twMerge = extendTailwindMerge({
   extend: {
     theme: {
       text: ["caption", "small", "label", "body", "nav", "section", "lead", "title", "stat"],
-      radius: ["input", "nav", "card", "pill"],
+      radius: ["check", "input", "nav", "card", "pill"],
       shadow: ["card", "control", "primary", "popover", "overlay"],
       tracking: ["caps", "title", "stat"],
       ease: ["standard"],
+      animate: [
+        "overlay-in",
+        "overlay-out",
+        "content-in",
+        "content-out",
+        "pop-in",
+        "pop-out",
+        "sheet-in",
+        "sheet-out",
+      ],
     },
   },
 });

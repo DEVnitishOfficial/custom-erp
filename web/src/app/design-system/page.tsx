@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { controlSize, fieldState, focusRing, layer, motion, tones, typography } from "@/components/brand";
+import { layer, tones, typography } from "@/components/brand";
 import type { Tone, TypographyVariant } from "@/components/brand";
 import { cn } from "@/lib/cn";
 
+import { PrimitivesDemo } from "./primitives-demo";
 import { TokenValue } from "./token-value";
 
 export const metadata: Metadata = { title: "Design system · custom-erp" };
@@ -148,7 +149,7 @@ export default function DesignSystemPage() {
         </div>
       </Section>
 
-      <Section title="Typography" note="Inter. Use typography[variant]; a <Text> component comes in step 2.">
+      <Section title="Typography" note="Inter. Use the Heading and Text components, or typography[variant].">
         <div className="divide-y divide-line-soft">
           {typeSamples.map((s) => (
             <div key={s.variant} className="grid grid-cols-[160px_1fr] items-baseline gap-4 py-3">
@@ -213,70 +214,15 @@ export default function DesignSystemPage() {
         </Section>
       </div>
 
-      <Section
-        title="Controls, focus and hover"
-        note="Press Tab to see the keyboard focus ring. A mouse click never shows it."
-      >
-        <div className="space-y-4">
-          {(["md", "sm"] as const).map((size) => (
-            <div key={size} className="flex flex-wrap items-center gap-3">
-              <span className={cn(typography.small, "w-16")}>{size === "md" ? "md · 40px" : "sm · 30px"}</span>
-              <button
-                type="button"
-                className={cn(
-                  controlSize[size],
-                  focusRing.default,
-                  motion.fast,
-                  "rounded-input bg-brand font-semibold text-white shadow-primary hover:bg-brand-dark active:bg-brand-darker",
-                )}
-              >
-                New invoice
-              </button>
-              <button
-                type="button"
-                className={cn(
-                  controlSize[size],
-                  focusRing.default,
-                  motion.fast,
-                  "rounded-input border border-line bg-surface font-semibold text-ink shadow-control hover:bg-surface-raised",
-                )}
-              >
-                Export
-              </button>
-              <input
-                aria-label={`Sample input ${size}`}
-                placeholder="Search invoices"
-                className={cn(
-                  controlSize[size],
-                  focusRing.field,
-                  motion.fast,
-                  fieldState.base,
-                  fieldState.hover,
-                  "w-56 rounded-input",
-                )}
-              />
-              <input
-                aria-label={`Sample invalid input ${size}`}
-                aria-invalid
-                defaultValue="07ABCCA1234A1Z"
-                className={cn(
-                  controlSize[size],
-                  focusRing.field,
-                  fieldState.base,
-                  fieldState.invalid,
-                  "w-44 rounded-input",
-                )}
-              />
-              <input
-                aria-label={`Sample disabled input ${size}`}
-                disabled
-                defaultValue="Read only"
-                className={cn(controlSize[size], fieldState.base, fieldState.disabled, "w-32 rounded-input")}
-              />
-            </div>
-          ))}
+      <section className="space-y-4">
+        <div className="space-y-0.5 px-1">
+          <h2 className={typography["page-title"]}>Components</h2>
+          <p className={typography["body-muted"]}>
+            Press Tab to move through them and see the keyboard focus ring. A mouse click never shows it.
+          </p>
         </div>
-      </Section>
+        <PrimitivesDemo />
+      </section>
 
       <Section title="Layers" note="Stacking order for anything that floats. Never write a raw z-index.">
         <div className="flex flex-wrap gap-2">

@@ -46,6 +46,16 @@ export const layer = {
   tooltip: "z-[70]",
 } as const;
 
+/** Look shared by everything that floats: menus, selects, popovers. */
+export const floating = {
+  panel: "rounded-card border border-line-soft bg-surface text-ink shadow-overlay",
+  /** A row inside a menu or select list. */
+  item:
+    "relative flex min-h-9 cursor-pointer select-none items-center gap-2 rounded-input px-2.5 text-body text-ink outline-none data-[highlighted]:bg-surface-muted data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-subtle",
+  /** Open/close animation, grown from the trigger. */
+  motion: "data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out",
+} as const;
+
 /** States shared by every form control. */
 export const fieldState = {
   base: "border border-line bg-surface text-ink placeholder:text-placeholder shadow-control",
