@@ -11,15 +11,23 @@ web/
 ├── src/
 │   ├── app/
 │   │   ├── layout.tsx       page frame, Inter font
-│   │   ├── globals.css      Lumen design tokens (colours, corners) for Tailwind
+│   │   ├── globals.css      Lumen design tokens (every colour, size, corner, shadow)
 │   │   ├── page.tsx         "/": development check page (session status)
-│   │   └── login/page.tsx   "/login": login form
+│   │   ├── login/page.tsx   "/login": login form
+│   │   └── design-system/   "/design-system": preview of every token (development only)
+│   ├── components/
+│   │   └── brand/           our design system: import from "@/components/brand"
 │   └── lib/
+│       ├── cn.ts            joins Tailwind classes (knows our token names)
 │       └── frappe.ts        helper for calling Frappe (GET, POST, login, logout, session)
 ├── public/                  static files
 ├── next.config.ts
 └── package.json
 ```
+
+## Design system
+
+Build screens only from `@/components/brand`, and never write raw colours or pixel sizes. See every token at http://localhost:8080/design-system. Rules and token list: [docs/05-frontend.md](../docs/05-frontend.md#design-system-srccomponentsbrand).
 
 ## Calling Frappe
 

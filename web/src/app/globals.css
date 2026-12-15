@@ -1,46 +1,147 @@
 @import "tailwindcss";
 
 /*
- * Lumen design tokens (from the design files).
- * Each one becomes a Tailwind class, for example:
- *   bg-brand, text-ink, text-muted, border-line, bg-surface-alt, rounded-card
+ * Lumen design tokens: the single source of every colour, size, corner,
+ * shadow and timing used in the app. Each one becomes a Tailwind class:
+ *   --color-brand   → bg-brand, text-brand, border-brand, ring-brand
+ *   --text-body     → text-body (13px, with its line height)
+ *   --radius-card   → rounded-card
+ *   --shadow-card   → shadow-card
+ *
+ * Values were measured from the 39 Lumen screens. Where Lumen used two
+ * slightly different values for the same meaning (e.g. two greens for
+ * "Paid"), one was chosen. Where Lumen has nothing (focus, overlays, danger
+ * borders), the value is ours and marked "ours".
+ *
+ * Screens must not use raw colours or pixel sizes: add a token here instead.
+ * The class map for typography, status tones, focus and motion is in
+ * src/components/brand/tokens/. See every token at /design-system.
  */
 @theme {
+  /* ── Font ─────────────────────────────────────────────── */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
-  /* Text */
-  --color-ink: #1c1420;
-  --color-ink-strong: #241129;
-  --color-muted: #4a404f;
-  --color-subtle: #6b6070;
+  /* ── Text colours ─────────────────────────────────────── */
+  --color-ink: #1c1420; /* main text */
+  --color-ink-strong: #241129; /* hover on links, darkest text */
+  --color-ink-soft: #3f3745; /* neutral status text */
+  --color-muted: #4a404f; /* secondary text */
+  --color-subtle: #6b6070; /* hints, table meta, inactive tabs */
+  --color-placeholder: #b7aebb; /* placeholders, disabled text */
 
-  /* Borders */
-  --color-line: #ddd7e0;
-  --color-line-soft: #ece8ee;
+  /* ── Lines ────────────────────────────────────────────── */
+  --color-line: #ddd7e0; /* input and card borders */
+  --color-line-soft: #ece8ee; /* table row dividers */
 
-  /* Lilac accents */
+  /* ── Lilac (sidebar text, icons, second chart series) ─── */
+  --color-lilac-700: #7c4d8b;
   --color-lilac-400: #b39bb8;
   --color-lilac-300: #c9b8ce;
   --color-lilac-200: #dccfe0;
 
-  /* Primary (rose) */
-  --color-brand: #be3455;
-  --color-brand-dark: #9f1239;
-  --color-brand-darker: #7a1030;
-  --color-brand-light: #fb7f9b;
-  --color-brand-soft: #fecdd6;
+  /* ── Brand (rose) ─────────────────────────────────────── */
+  --color-brand: #be3455; /* primary buttons, active tab line */
+  --color-brand-dark: #9f1239; /* links, primary hover */
+  --color-brand-darker: #7a1030; /* pressed, text on brand-soft */
+  --color-brand-light: #fb7f9b; /* active sidebar icon */
+  --color-brand-soft: #fecdd6; /* brand chips */
+  --color-brand-tint: #fff1f3; /* selected table row */
 
-  /* Surfaces */
-  --color-surface: #ffffff;
-  --color-surface-alt: #f9f8fa;
+  /* ── Surfaces ─────────────────────────────────────────── */
+  --color-surface: #ffffff; /* cards, inputs, tables */
+  --color-surface-alt: #f9f8fa; /* page background */
+  --color-surface-raised: #fbfafc; /* table header, panel footers */
+  --color-surface-muted: #f4f1f6; /* neutral status background */
+  --color-sidebar: #241129; /* app sidebar */
 
-  /* Corners */
-  --radius-input: 8px;
-  --radius-card: 12px;
-  --radius-pill: 99px;
+  /* ── Status ───────────────────────────────────────────── */
+  --color-success: #067647;
+  --color-success-bg: #ecfdf3;
+  --color-success-line: #abefc6;
+  --color-warning: #93370d;
+  --color-warning-bg: #fffaeb;
+  --color-warning-line: #fedf89;
+  --color-danger: #b42318;
+  --color-danger-bg: #fef3f2;
+  --color-danger-line: #fecdca; /* ours */
+
+  /* ── Type scale (size + line height) ──────────────────── */
+  --text-caption: 11px; /* pills, badges, UPPERCASE section labels */
+  --text-caption--line-height: 16px;
+  --text-small: 12px; /* table meta, helper text */
+  --text-small--line-height: 16px;
+  --text-label: 12.5px; /* form labels */
+  --text-label--line-height: 18px;
+  --text-body: 13px; /* default text, inputs, table cells */
+  --text-body--line-height: 20px;
+  --text-nav: 13.5px; /* sidebar items */
+  --text-nav--line-height: 20px;
+  --text-section: 14px; /* card and section titles */
+  --text-section--line-height: 20px;
+  --text-lead: 17px; /* small KPI numbers, dialog titles */
+  --text-lead--line-height: 24px;
+  --text-title: 22px; /* page title (h1) */
+  --text-title--line-height: 28px;
+  --text-stat: 24px; /* KPI numbers on dashboards */
+  --text-stat--line-height: 32px;
+
+  --tracking-caps: 0.06em;
+  --tracking-title: -0.015em;
+  --tracking-stat: -0.02em;
+
+  /* ── Corners ──────────────────────────────────────────── */
+  --radius-input: 8px; /* inputs, buttons, menu items */
+  --radius-nav: 10px; /* organisation switcher */
+  --radius-card: 12px; /* cards, dialogs, panels */
+  --radius-pill: 99px; /* status pills, count badges */
+
+  /* ── Shadows ──────────────────────────────────────────── */
+  --shadow-card: 0 1px 2px rgba(20, 10, 30, 0.04);
+  --shadow-control: 0 1px 2px rgba(20, 10, 30, 0.05);
+  --shadow-primary: 0 1px 2px rgba(60, 10, 30, 0.25);
+  --shadow-popover: 0 8px 28px rgba(36, 17, 41, 0.06);
+  --shadow-overlay: 0 16px 48px rgba(36, 17, 41, 0.18); /* ours: dialogs, menus */
+
+  /* ── Motion ───────────────────────────────────────────── */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
-body {
-  background: var(--color-surface-alt);
-  color: var(--color-ink);
+/* Layout sizes used with arbitrary-value classes, e.g. w-(--sidebar-width). */
+:root {
+  --sidebar-width: 236px;
+  --topbar-height: 60px;
+}
+
+@layer base {
+  body {
+    background: var(--color-surface-alt);
+    color: var(--color-ink);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    /* Lumen aligns all digits, so amounts line up in columns. */
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background: var(--color-brand-soft);
+    color: var(--color-ink);
+  }
+
+  /* Thin lilac scrollbars everywhere (Firefox and Chromium). */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-lilac-300) transparent;
+  }
+
+  /* Respect the "reduce motion" setting of the operating system. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
