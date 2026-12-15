@@ -15,35 +15,112 @@
 web/
 ├── src/
 │   ├── app/
-│   │   ├── layout.tsx       page frame, Inter font
-│   │   ├── globals.css      Lumen design tokens for Tailwind
-│   │   ├── page.tsx         "/": development check page (session status)
-│   │   └── login/page.tsx   "/login": login form
+│   │   ├── layout.tsx            page frame, Inter font
+│   │   ├── globals.css           Lumen design tokens (every colour, size, corner, shadow)
+│   │   ├── page.tsx              "/": development check page (session status)
+│   │   ├── login/page.tsx        "/login": login form
+│   │   └── design-system/        "/design-system": preview of every token (development only)
+│   ├── components/
+│   │   └── brand/                our design system (see below)
+│   │       ├── index.ts          the only import path for screens
+│   │       ├── tokens/           typography, tones, focus, motion, sizes, layers
+│   │       └── primitives/       Button, Input, Select, Dialog, Menu, Tabs, Toast...
 │   └── lib/
-│       └── frappe.ts        helper for calling Frappe
-├── public/                  static files
+│       ├── cn.ts                 joins Tailwind classes, knows our token names
+│       └── frappe.ts             helper for calling Frappe
+├── public/                       static files
 ├── next.config.ts
 ├── eslint.config.mjs
 ├── tsconfig.json
 └── package.json
 ```
 
-## Lumen design tokens
+## Design system (`src/components/brand/`)
 
-The colours, font and corners from the Lumen design are defined once in `src/app/globals.css` (Tailwind's `@theme`), and used as Tailwind classes:
+Every screen is built from one set of tokens and components, so fonts, fields, hover, focus, popups and statuses look and behave the same everywhere. The idea follows the `brand/` folder of our juumeai frontend: Radix for behaviour (keyboard, focus, screen readers), `class-variance-authority` for variants, Tailwind for the look. The look is Lumen's.
 
-| Token | Value | Example class |
+It is built in steps on the branch `feat/design-system`:
+
+| Step | Layer | Contents | Status |
+| --- | --- | --- | --- |
+| 1 | `tokens/` | CSS tokens in `globals.css`, class maps, `cn()`, the `/design-system` preview page | done |
+| 2 | `primitives/` | Button, Input, Select, Checkbox, Switch, Dialog, Sheet, Popover, DropdownMenu, Tooltip, Tabs, Toast, Skeleton, Badge | done |
+| 3 | `fields/` | FormField (label, hint, error), LinkField, DateField, CurrencyField, GSTINField | next |
+| 4 | `data/` | DataTable, StatusPill (ERPNext status → tone), StatusTabs, FilterBar, BulkActionBar, EmptyState, ItemsTable, TotalsPanel | |
+| 5 | `layout/` | AppShell, Sidebar, TopBar, PageHeader, Breadcrumb, Card | |
+
+### Rules
+
+1. **Screens import from `@/components/brand` only**, never from a file inside it.
+2. **No raw colours or pixel sizes in screens.** If something is missing, add a token in `globals.css`.
+3. **Join classes with `cn()`** from `src/lib/cn.ts`, so a caller's `className` wins over a component's default (`cn("h-10", "h-7.5")` → `h-7.5`).
+4. **Every interactive element shows the focus ring** (`focusRing`) for keyboard users.
+5. **Statuses use a tone**, never their own colours.
+6. **Write classes out in full.** Tailwind only generates classes it finds as complete words in the code: `bg-brand` works, `` `bg-${colour}` `` doesn't.
+
+### Tokens
+
+All values are in `src/app/globals.css` (`@theme`) and become Tailwind classes. They were measured from the 39 Lumen screens. Where Lumen used two values for the same meaning (two greens for "Paid"), we kept one.
+
+| Group | Tokens | Example classes |
 | --- | --- | --- |
-| Font | Inter | `font-sans` |
-| Text | `#1C1420` (ink), `#241129` (ink-strong) | `text-ink`, `text-ink-strong` |
-| Secondary text | `#4A404F` (muted), `#6B6070` (subtle) | `text-muted`, `text-subtle` |
-| Borders | `#DDD7E0` (line), `#ECE8EE` (line-soft) | `border-line` |
-| Lilac accents | `#B39BB8`, `#C9B8CE`, `#DCCFE0` | `bg-lilac-400`, `bg-lilac-300`, `bg-lilac-200` |
-| Primary (rose) | `#BE3455`; darker `#9F1239`, `#7A1030`; light `#FB7F9B`, `#FECDD6` | `bg-brand`, `bg-brand-dark`, `bg-brand-darker`, `bg-brand-light`, `bg-brand-soft` |
-| Surfaces | `#FFFFFF`, `#F9F8FA` | `bg-surface`, `bg-surface-alt` |
-| Corners | 8 px inputs/buttons, 12 px cards, 99 px pills | `rounded-input`, `rounded-card`, `rounded-pill` |
+| Text | ink `#1C1420`, ink-strong `#241129`, ink-soft `#3F3745`, muted `#4A404F`, subtle `#6B6070`, placeholder `#B7AEBB` | `text-ink`, `text-subtle` |
+| Lines | line `#DDD7E0`, line-soft `#ECE8EE` | `border-line`, `divide-line-soft` |
+| Surfaces | surface `#FFFFFF`, surface-alt `#F9F8FA` (page), surface-raised `#FBFAFC` (table header), surface-muted `#F4F1F6`, sidebar `#241129` | `bg-surface-alt` |
+| Brand (rose) | brand `#BE3455`, brand-dark `#9F1239`, brand-darker `#7A1030`, brand-light `#FB7F9B`, brand-soft `#FECDD6`, brand-tint `#FFF1F3` (selected row) | `bg-brand`, `hover:bg-brand-dark` |
+| Lilac | lilac-700 `#7C4D8B`, lilac-400 `#B39BB8`, lilac-300 `#C9B8CE`, lilac-200 `#DCCFE0` | `text-lilac-200` |
+| Status | success `#067647` / bg `#ECFDF3` / line `#ABEFC6`; warning `#93370D` / `#FFFAEB` / `#FEDF89`; danger `#B42318` / `#FEF3F2` / `#FECDCA` | `bg-success-bg text-success` |
+| Text sizes | caption 11, small 12, label 12.5, body 13, nav 13.5, section 14, lead 17, title 22, stat 24 (px, each with its line height) | `text-body`, `text-title` |
+| Corners | input 8, nav 10, card 12, pill 99 (px) | `rounded-input`, `rounded-card` |
+| Shadows | card, control, primary, popover, overlay | `shadow-card` |
+| Motion | `ease-standard` curve; durations in `motion` | `ease-standard` |
 
-Use these classes instead of raw colour values, so a design change is one edit in `globals.css`.
+On top of these, `src/components/brand/tokens/` has ready class strings:
+
+| Export | What it is |
+| --- | --- |
+| `typography` | Text styles by role: `page-title`, `stat`, `lead`, `section-title`, `body`, `body-strong`, `body-muted`, `label`, `small`, `caps`, `caption` |
+| `tones` | Status colours by meaning: `neutral`, `brand`, `success`, `warning`, `danger`; each has `soft`, `outline` and `dot` |
+| `focusRing` | Keyboard focus ring: `default`, `field` (inputs), `inverse` (dark sidebar) |
+| `motion` | `fast` (hover and focus colours, 150 ms), `base` (panels and dialogs, 200 ms) |
+| `controlSize` | `md` = 40 px (default), `sm` = 30 px, so buttons and inputs in one row line up |
+| `fieldState` | Shared input styles: `base`, `hover`, `invalid` (`aria-invalid`), `disabled` |
+| `layer` | Stacking order: sticky, sidebar, dropdown, overlay, modal, toast, tooltip |
+
+Also set globally: digits have equal width (`tabular-nums`) so amounts line up, thin lilac scrollbars, and no animations when the operating system asks for reduced motion.
+
+### Primitives
+
+The basic building blocks, in `src/components/brand/primitives/`. Behaviour (keyboard, focus trapping, Escape to close, screen-reader labels) comes from [Radix](https://www.radix-ui.com/primitives) (`radix-ui` 1.8.4), icons from `lucide-react`, toasts from `sonner`.
+
+| Component | Use it for | Notes |
+| --- | --- | --- |
+| `Button` | Every action | Variants: `primary` (one per screen), `secondary`, `ghost`, `danger`, `link`. Sizes: `md` 40 px, `sm` 30 px, `icon`, `icon-sm`. `loading` shows a spinner and disables it. `asChild` styles a Next.js `<Link>` as a button. |
+| `Heading`, `Text` | All text | Pick the tag for structure, the `variant` for the look |
+| `Input`, `Textarea` | Typed values | `leading`/`trailing` put an icon or unit inside (`₹`, `%`, `km`). Errors: `aria-invalid`. Numbers: `className="text-right"` |
+| `Label` | Field labels | `required` shows the star; the field itself must be `required` too |
+| `Select` | A fixed list of options (ERPNext Select fields) | For searching records (Customer, Item) use LinkField (step 3) |
+| `Checkbox`, `RadioGroup`, `Switch` | Choices | `checked="indeterminate"` for "select all" when only some rows are selected. Switch = a setting that applies at once |
+| `Tabs` | Status tabs on lists, sections of a document | `count` shows the number badge |
+| `Badge` | Small labels, statuses | Pick a `tone`; `dot` for statuses |
+| `Avatar` | People (round), organisations (square) | Initials when there is no picture |
+| `Skeleton`, `Spinner` | Loading | Prefer Skeleton for tables and cards, so the page doesn't jump |
+| `Separator` | A line between groups | |
+| `Dialog` | A task on top of the page ("Generate e-Way Bill") | Sizes `sm`/`md`/`lg`; parts: Header, Title, Description, Body (scrolls), Footer |
+| `AlertDialog` | A question that must be answered ("Cancel this invoice?") | Doesn't close on an outside click; `AlertDialogAction tone="danger"` |
+| `Sheet` | A side panel from the right (filters, preview) | Sizes `md`/`lg` |
+| `Popover` | A small panel next to a button (date range, quick filter) | |
+| `DropdownMenu` | A list of actions ("Create ▾", a row's "⋯") | Items can be `tone="danger"`, checkboxes, radios, sub-menus, shortcuts |
+| `Tooltip` | A hint on hover or focus | Required on every icon-only button. Never the only place for important information |
+| `toast` | A short message after an action | `toast.success/error/warning/promise`. Errors that block the user go in the form instead |
+
+`BrandProvider` (in `src/app/layout.tsx`) is mounted once: it sets the tooltip delay and places the toast area.
+
+**Open and close animations** are tokens in `globals.css` too (`animate-pop-in`, `animate-content-in`, `animate-sheet-in` and their `-out` pairs), so every popup moves the same way. They turn off with the operating system's "reduce motion" setting.
+
+### The preview page
+
+Open **http://localhost:8080/design-system** to see every token, with its live value read from `globals.css`, and every component in all its states, with working popups and toasts. Press Tab to see the focus ring. The page exists only in development (`npm run dev`); a production build answers 404.
 
 ## Calling Frappe
 
@@ -100,4 +177,5 @@ The dev server (`npm run dev`) starts by itself in the `web` container. To see i
 
 ## What comes next
 
-How the real screens are built (hand-built, generated from ERPNext's form definitions, or a mix) is still **open**. See [06 – Decisions](06-decisions.md#open-how-screens-are-built).
+- The design system, steps 2 to 5 (see above). Decision: [D17](06-decisions.md#d17--our-own-design-system-on-radix-and-tailwind).
+- How the real screens are built (hand-built, generated from ERPNext's form definitions, or a mix) is still **open**. See [06 – Decisions](06-decisions.md#open-how-screens-are-built).

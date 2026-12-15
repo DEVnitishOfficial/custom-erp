@@ -8,7 +8,7 @@ This folder explains **what we are building, how it fits together, and why we ma
 | [02 – Architecture](02-architecture.md) | The two repositories, the containers, how a request travels, and the planned production layout |
 | [03 – Development environment](03-dev-environment.md) | The dev container in detail: services, ports, volumes, the installer, pinned versions, and where the files came from |
 | [04 – Backend app](04-backend-app.md) | Our Frappe app `custom_erp_backend`: what goes in it, its APIs, and how to add new ones |
-| [05 – Frontend](05-frontend.md) | The Next.js app: structure, the Lumen design tokens, and how login, sessions and CSRF work |
+| [05 – Frontend](05-frontend.md) | The Next.js app: structure, the design system and Lumen tokens, and how login, sessions and CSRF work |
 | [06 – Decisions](06-decisions.md) | Every decision so far, with its reason and the alternatives we rejected |
 | [07 – Git workflow](07-git-workflow.md) | Branches, pull requests, commit identity, and merge order between the two repos |
 | [08 – ERPNext practice, Session 1](08-erpnext-practice-selling-session-1.md) | A hands-on run on a test site: company and GST setup, items, suppliers, then Lead → Opportunity → Customer → Quotation → Sales Order, with what each step does to money and stock |

@@ -149,3 +149,20 @@ When you make a new decision, add it here with the date, the reason, and the alt
 **Date:** 2026-12-10 · **Status:** open
 
 - **Decision so far:** local development first. AWS, GCP and Azure are all possible; nothing we build may depend on one of them.
+
+## D17 – Our own design system on Radix and Tailwind
+
+**Date:** 2026-12-15 · **Status:** decided
+
+- **Decision:** before building any screen, build one design system in `web/src/components/brand/`: tokens (colours, text sizes, corners, shadows, focus, motion, layers), then primitives, fields, data components and layout. Screens use only these. Behaviour comes from Radix, variants from `class-variance-authority`, classes are joined with `cn()` (`clsx` + `tailwind-merge`, taught our token names).
+- **Why:**
+  - **Consistency:** Phase 1 and 2 need 50+ screens, but the 39 Lumen screens use only six page types (app shell, list, document form, document detail, dashboard, wizard). Building those parts once makes every screen look and behave the same.
+  - **Gaps in Lumen:** the designs are static. They have no hover, focus, dialog, toast, dropdown, loading or error states, and use slightly different colours for the same status. The system decides each of these once.
+  - **Accessibility:** Radix gives keyboard use, focus handling and screen-reader support.
+  - **Same approach as our juumeai frontend**, so the team already knows it.
+- **Libraries:** `radix-ui` (behaviour), `class-variance-authority` (variants), `lucide-react` (icons), `sonner` (toasts), `clsx` + `tailwind-merge` (`cn()`), all pinned to exact versions.
+- **Tokens:** the values are the ones measured from the Lumen screens. Where Lumen used two values for one meaning, we kept one (for example "Paid" green `#067647`, not `#166534`).
+- **Rejected:**
+  - **Copying juumeai's `brand/` components as they are:** their look (gradients, Poppins headings) isn't Lumen, and their Input shows a "characters left" counter by default, which is wrong for GSTINs and amounts.
+  - **A ready-made kit (MUI, Ant Design):** fighting its own look to reach Lumen costs more than building on unstyled Radix.
+  - **Storybook for now:** the `/design-system` page in the app shows the same, with no extra tool. We can add Storybook later if the team grows.
