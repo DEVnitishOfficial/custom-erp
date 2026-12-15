@@ -19,6 +19,8 @@ web/
 │   │   └── brand/           our design system: import from "@/components/brand"
 │   └── lib/
 │       ├── cn.ts            joins Tailwind classes (knows our token names)
+│       ├── format.ts        Indian numbers and dates
+│       ├── gstin.ts         GSTIN check (India Compliance rules)
 │       └── frappe.ts        helper for calling Frappe (GET, POST, login, logout, session)
 ├── public/                  static files
 ├── next.config.ts
@@ -27,7 +29,7 @@ web/
 
 ## Design system
 
-Build screens only from `@/components/brand` (tokens, and components such as `Button`, `Input`, `Select`, `Dialog`, `DropdownMenu`, `Tabs`, `toast`), and never write raw colours or pixel sizes. See every token at http://localhost:8080/design-system. Rules and token list: [docs/05-frontend.md](../docs/05-frontend.md#design-system-srccomponentsbrand).
+Build screens only from `@/components/brand` (tokens; components such as `Button`, `Select`, `Dialog`, `DropdownMenu`, `Tabs`, `toast`; fields such as `FormField`, `LinkField`, `DateField`, `CurrencyField`, `GstinField`), and never write raw colours or pixel sizes. See every token at http://localhost:8080/design-system. Rules and token list: [docs/05-frontend.md](../docs/05-frontend.md#design-system-srccomponentsbrand).
 
 ## Calling Frappe
 

@@ -6,7 +6,7 @@
 // Layers (built step by step, see docs/05-frontend.md):
 //   tokens/      class maps on top of the CSS tokens in src/app/globals.css   step 1
 //   primitives/  Button, Input, Select, Dialog, Menu, Tabs, Toast...          step 2
-//   fields/      FormField, LinkField, DateField, CurrencyField...           step 3
+//   fields/      FormField, LinkField, DateField, CurrencyField, GSTIN...    step 3
 //   data/        DataTable, StatusPill, StatusTabs, ItemsTable...            step 4
 //   layout/      AppShell, Sidebar, PageHeader, Card...                      step 5
 //
@@ -23,6 +23,7 @@ export { type TypographyVariant, typography } from "./tokens/typography";
 export { Avatar } from "./primitives/avatar";
 export { Badge } from "./primitives/badge";
 export { Button, type ButtonProps, buttonVariants } from "./primitives/button";
+export { Calendar } from "./primitives/calendar";
 export { Checkbox, RadioGroup, RadioGroupItem, Switch } from "./primitives/choice";
 export {
   AlertDialog,
@@ -87,3 +88,11 @@ export { Tabs, TabsContent, TabsList, TabsTrigger } from "./primitives/tabs";
 export { Heading, Text } from "./primitives/text";
 export { toast, Toaster } from "./primitives/toast";
 export { Tooltip } from "./primitives/tooltip";
+
+/* Fields */
+export { Combobox, type ComboboxOption, type ComboboxProps } from "./fields/combobox";
+export { DateField, type DateFieldProps } from "./fields/date-field";
+export { FieldGrid, FormField, type FormFieldProps } from "./fields/form-field";
+export { GstinField, type GstinFieldProps } from "./fields/gstin-field";
+export { type LinkFilters, LinkField, type LinkFieldProps } from "./fields/link-field";
+export { CurrencyField, NumberField, type NumberFieldProps } from "./fields/number-field";

@@ -160,9 +160,25 @@ When you make a new decision, add it here with the date, the reason, and the alt
   - **Gaps in Lumen:** the designs are static. They have no hover, focus, dialog, toast, dropdown, loading or error states, and use slightly different colours for the same status. The system decides each of these once.
   - **Accessibility:** Radix gives keyboard use, focus handling and screen-reader support.
   - **Same approach as our juumeai frontend**, so the team already knows it.
-- **Libraries:** `radix-ui` (behaviour), `class-variance-authority` (variants), `lucide-react` (icons), `sonner` (toasts), `clsx` + `tailwind-merge` (`cn()`), all pinned to exact versions.
+- **Libraries:** `radix-ui` (behaviour), `class-variance-authority` (variants), `lucide-react` (icons), `sonner` (toasts), `cmdk` (searchable lists), `react-day-picker` + `date-fns` (calendar, dates), `clsx` + `tailwind-merge` (`cn()`), all pinned to exact versions.
 - **Tokens:** the values are the ones measured from the Lumen screens. Where Lumen used two values for one meaning, we kept one (for example "Paid" green `#067647`, not `#166534`).
 - **Rejected:**
   - **Copying juumeai's `brand/` components as they are:** their look (gradients, Poppins headings) isn't Lumen, and their Input shows a "characters left" counter by default, which is wrong for GSTINs and amounts.
   - **A ready-made kit (MUI, Ant Design):** fighting its own look to reach Lumen costs more than building on unstyled Radix.
   - **Storybook for now:** the `/design-system` page in the app shows the same, with no extra tool. We can add Storybook later if the team grows.
+
+## D18 – Form fields speak ERPNext's formats; link search uses Frappe's own API
+
+**Date:** 2026-12-15 · **Status:** decided
+
+- **Decision:**
+  - Every field gives back the value in ERPNext's format: dates as `"YYYY-MM-DD"`, numbers as plain numbers, links as the record name. Only the display is Indian (dd-mm-yyyy, ₹1,23,456.00).
+  - `LinkField` searches through `frappe.desk.search.search_link`, the same API Desk's link fields use.
+  - GSTINs are checked in the browser with rules copied from India Compliance, and again by the server on save.
+- **Why:**
+  - No conversion code in screens, and no risk of sending "15-12-2026" where ERPNext expects "2026-12-15".
+  - Frappe's search already applies each DocType's search fields, title field, filters and the user's permissions. A search API of our own would have to copy all of that.
+  - An instant GSTIN check saves a round trip, but only the server's check counts.
+- **Rejected:**
+  - Native `<input type="date">`: it looks different in every browser and follows the computer's locale, not dd-mm-yyyy.
+  - `frappe.client.get_list` for link search: it ignores the DocType's search fields and title field.
