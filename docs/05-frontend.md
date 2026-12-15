@@ -24,9 +24,12 @@ web/
 │   │   └── brand/                our design system (see below)
 │   │       ├── index.ts          the only import path for screens
 │   │       ├── tokens/           typography, tones, focus, motion, sizes, layers
-│   │       └── primitives/       Button, Input, Select, Dialog, Menu, Tabs, Toast...
+│   │       ├── primitives/       Button, Input, Select, Dialog, Menu, Tabs, Toast, Calendar...
+│   │       └── fields/           FormField, LinkField, DateField, CurrencyField, GstinField...
 │   └── lib/
 │       ├── cn.ts                 joins Tailwind classes, knows our token names
+│       ├── format.ts             Indian numbers (₹1,23,456.00) and dates (dd-mm-yyyy)
+│       ├── gstin.ts              GSTIN check, same rules as India Compliance
 │       └── frappe.ts             helper for calling Frappe
 ├── public/                       static files
 ├── next.config.ts
@@ -45,8 +48,8 @@ It is built in steps on the branch `feat/design-system`:
 | --- | --- | --- | --- |
 | 1 | `tokens/` | CSS tokens in `globals.css`, class maps, `cn()`, the `/design-system` preview page | done |
 | 2 | `primitives/` | Button, Input, Select, Checkbox, Switch, Dialog, Sheet, Popover, DropdownMenu, Tooltip, Tabs, Toast, Skeleton, Badge | done |
-| 3 | `fields/` | FormField (label, hint, error), LinkField, DateField, CurrencyField, GSTINField | next |
-| 4 | `data/` | DataTable, StatusPill (ERPNext status → tone), StatusTabs, FilterBar, BulkActionBar, EmptyState, ItemsTable, TotalsPanel | |
+| 3 | `fields/` | FormField (label, hint, error), LinkField, DateField, CurrencyField, GSTINField | done |
+| 4 | `data/` | DataTable, StatusPill (ERPNext status → tone), StatusTabs, FilterBar, BulkActionBar, EmptyState, ItemsTable, TotalsPanel | next |
 | 5 | `layout/` | AppShell, Sidebar, TopBar, PageHeader, Breadcrumb, Card | |
 
 ### Rules
@@ -91,7 +94,7 @@ Also set globally: digits have equal width (`tabular-nums`) so amounts line up, 
 
 ### Primitives
 
-The basic building blocks, in `src/components/brand/primitives/`. Behaviour (keyboard, focus trapping, Escape to close, screen-reader labels) comes from [Radix](https://www.radix-ui.com/primitives) (`radix-ui` 1.8.4), icons from `lucide-react`, toasts from `sonner`.
+The basic building blocks, in `src/components/brand/primitives/`. Behaviour (keyboard, focus trapping, Escape to close, screen-reader labels) comes from [Radix](https://www.radix-ui.com/primitives) (`radix-ui` 1.8.4), icons from `lucide-react`, toasts from `sonner`, the calendar from `react-day-picker`, the searchable list from `cmdk`.
 
 | Component | Use it for | Notes |
 | --- | --- | --- |
@@ -112,15 +115,41 @@ The basic building blocks, in `src/components/brand/primitives/`. Behaviour (key
 | `Popover` | A small panel next to a button (date range, quick filter) | |
 | `DropdownMenu` | A list of actions ("Create ▾", a row's "⋯") | Items can be `tone="danger"`, checkboxes, radios, sub-menus, shortcuts |
 | `Tooltip` | A hint on hover or focus | Required on every icon-only button. Never the only place for important information |
+| `Calendar` | A month calendar (weeks start on Monday) | Used inside DateField |
 | `toast` | A short message after an action | `toast.success/error/warning/promise`. Errors that block the user go in the form instead |
 
 `BrandProvider` (in `src/app/layout.tsx`) is mounted once: it sets the tooltip delay and places the toast area.
 
 **Open and close animations** are tokens in `globals.css` too (`animate-pop-in`, `animate-content-in`, `animate-sheet-in` and their `-out` pairs), so every popup moves the same way. They turn off with the operating system's "reduce motion" setting.
 
+### Form fields
+
+In `src/components/brand/fields/`. Every field is **controlled**: you give it `value` and `onValueChange`, and it gives back the value **in ERPNext's format**, ready to send.
+
+| Component | ERPNext field type | Value | Notes |
+| --- | --- | --- | --- |
+| `FormField` | – | – | The frame: label, field, hint or error. Passes `id`, `aria-describedby`, `aria-invalid` and `aria-required` to the field inside, so screen readers read the label and the error |
+| `FieldGrid` | Section columns | – | 1 column on phones, 2–4 from medium screens up |
+| `LinkField` | Link | record name, `string \| null` | Searches as you type through Frappe's own `frappe.desk.search.search_link` (`frappe/desk/search.py`), so the DocType's search fields, `filters` and the user's permissions apply, like Desk |
+| `Combobox` | Select with many options | `string \| null` | A fixed list you can search (states, UOMs). LinkField is built on it |
+| `DateField` | Date | `"YYYY-MM-DD" \| null` | Shown as dd-mm-yyyy. Type 15-12-2026, 15/12/26, 15122026, or pick from the calendar (button or Alt + ↓). `min`/`max` |
+| `NumberField` | Int, Float, Percent | `number \| null` | Indian grouping (1,23,456.50) when you leave the field, plain while typing. `precision`, `unit` (%, kg), `min`/`max` |
+| `CurrencyField` | Currency | `number \| null` | NumberField with the currency symbol (₹ by default) |
+| `GstinField` | GSTIN (India Compliance) | `string` | Upper case, 15 characters, green tick when valid |
+
+**Rules for forms:**
+- Field errors go in `FormField error=...`, next to the field. Toasts are for the result of an action.
+- The browser checks only for quick feedback. **ERPNext validates again on save**, and its message is shown.
+- **No totals or tax maths in the browser.** A field may show a simple preview (qty × rate), but totals, GST and TDS come from ERPNext.
+- Default values (today's date, the company) come from ERPNext's new document, not from the browser clock: the server and the browser can be in different time zones.
+
+**Helpers in `src/lib/`:**
+- `format.ts`: `formatNumber`, `formatCurrency`, `formatDate` (input / short / long), `parseNumber`, `parseDateInput`, `roundTo`. The date format is fixed to dd-mm-yyyy (ERPNext's Indian default) for now; later it comes from the site's System Settings.
+- `gstin.ts`: `checkGstin()` returns the state, PAN and GST category, or the reason it is invalid. The rules (length, check digit, formats, state codes) are copied from India Compliance v16.12.0 (`gst_india/utils/__init__.py`, `validate_gstin_check_digit`; `gst_india/constants/__init__.py`). We tested it against India Compliance's own function on the dev bench with the GSTINs from the practice sessions.
+
 ### The preview page
 
-Open **http://localhost:8080/design-system** to see every token, with its live value read from `globals.css`, and every component in all its states, with working popups and toasts. Press Tab to see the focus ring. The page exists only in development (`npm run dev`); a production build answers 404.
+Open **http://localhost:8080/design-system** to see every token, with its live value read from `globals.css`, and every component in all its states, with working popups and toasts, plus a sample quotation form with every field. Log in first so the ERPNext searches return records. Press Tab to see the focus ring. The page exists only in development (`npm run dev`); a production build answers 404.
 
 ## Calling Frappe
 
@@ -177,5 +206,5 @@ The dev server (`npm run dev`) starts by itself in the `web` container. To see i
 
 ## What comes next
 
-- The design system, steps 2 to 5 (see above). Decision: [D17](06-decisions.md#d17--our-own-design-system-on-radix-and-tailwind).
+- The design system, steps 4 and 5 (see above). Decision: [D17](06-decisions.md#d17--our-own-design-system-on-radix-and-tailwind).
 - How the real screens are built (hand-built, generated from ERPNext's form definitions, or a mix) is still **open**. See [06 – Decisions](06-decisions.md#open-how-screens-are-built).

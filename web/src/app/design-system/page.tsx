@@ -6,6 +6,7 @@ import { layer, tones, typography } from "@/components/brand";
 import type { Tone, TypographyVariant } from "@/components/brand";
 import { cn } from "@/lib/cn";
 
+import { FieldsDemo } from "./fields-demo";
 import { PrimitivesDemo } from "./primitives-demo";
 import { TokenValue } from "./token-value";
 
@@ -222,6 +223,19 @@ export default function DesignSystemPage() {
           </p>
         </div>
         <PrimitivesDemo />
+      </section>
+
+      <section className="space-y-4">
+        <div className="space-y-0.5 px-1">
+          <h2 className={typography["page-title"]}>Form fields</h2>
+          <p className={typography["body-muted"]}>
+            Label, field, hint or error, wired for screen readers by FormField. Log in first (/login) so the
+            ERPNext searches return records.
+          </p>
+        </div>
+        <div className="rounded-card bg-surface p-6 shadow-card">
+          <FieldsDemo />
+        </div>
       </section>
 
       <Section title="Layers" note="Stacking order for anything that floats. Never write a raw z-index.">

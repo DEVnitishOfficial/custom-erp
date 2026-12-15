@@ -29,10 +29,18 @@ async function call<T>(method: string, init: RequestInit = {}): Promise<T> {
   return body.message as T;
 }
 
-/** Call a whitelisted method with GET (reading data). */
-export function frappeGet<T>(method: string, params?: Record<string, string>): Promise<T> {
+/**
+ * Call a whitelisted method with GET (reading data).
+ * Pass `signal` to cancel a request that is no longer needed (e.g. a search
+ * the user has already typed past).
+ */
+export function frappeGet<T>(
+  method: string,
+  params?: Record<string, string>,
+  options: { signal?: AbortSignal } = {},
+): Promise<T> {
   const query = params ? `?${new URLSearchParams(params)}` : "";
-  return call<T>(`${method}${query}`);
+  return call<T>(`${method}${query}`, { signal: options.signal });
 }
 
 /** Call a whitelisted method with POST (changing data). Logged-in users need the CSRF token. */
