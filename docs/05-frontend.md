@@ -25,7 +25,8 @@ web/
 │   │   │   ├── sales/
 │   │   │   │   ├── customers/    Customers list + add dialog (the list pattern)
 │   │   │   │   ├── quotations/   list, new/, [name]/ and the quotation form (the document form pattern)
-│   │   │   │   └── _transaction/ shared by every sales document form: draft hook, items, summary, party card
+│   │   │   │   ├── orders/       sales orders: list, new/ (?quotation=), [name]/, the order form
+│   │   │   │   └── _transaction/ shared by every sales document: list page, loader, draft hook, actions, items, summary
 │   │   │   └── [...slug]/        placeholder for every menu page without a screen yet
 │   │   ├── login/page.tsx        "/login": login (Lumen screen 7)
 │   │   └── design-system/        "/design-system" (+ /shell, /setup): preview of the design system (development only)
@@ -262,12 +263,15 @@ Always use **relative URLs** (`/api/method/...`), never `http://localhost:8000`:
 | Hook | Use | Notes |
 | --- | --- | --- |
 | `useDocList(params)` | A list page | `rows`, `total` (for Pagination), `isLoading` (first load), `isFetching` (any load; old rows stay while the next page loads), `error`, `refetch`. Params: `doctype`, `fields`, `filters`, `orFilters` (search across fields), `orderBy`, `start`, `pageLength` |
-| `useDocCount(params)` | Counts on status tabs | |
+| `useDocCount(params)` | One count | |
+| `useDocCounts(doctype, filtersList, orFilters)` | Counts on status tabs | One count per filter set, in the same order |
 | `useDoc(doctype, name)` | A document page | The whole document with child tables |
 | `useSaveDoc(doctype)` | Create or update | `save.mutate(doc, { onSuccess })`, `save.isPending`, `save.error`. Send the document as Frappe returned it, including `modified` |
 | `useSubmitDoc`, `useCancelDoc`, `useDeleteDoc` | Document actions | |
+| `useDocMethod(doctype, method)` | Another whitelisted action on one document | `mutate({ name, ...args })` calls the method, then loads the document again. Example: Sales Order hold/close with `erpnext.selling.doctype.sales_order.sales_order.update_status` |
+| `useMappedDoc(method, source)` | The next document in a chain | Unsaved, made by `make_mapped_doc` once per visit, not cached |
 
-After any change, the returned document goes into the cache (its page shows it at once) and every list and count of that DocType reloads.
+After any change, the returned document goes into the cache (its page shows it at once) and every list and count of that DocType reloads. When the change also updates other DocTypes on the server, pass them: `useSaveDoc("Sales Order", { related: ["Quotation"] })` (submitting an order sets its quotation to "Ordered").
 
 **Cache rules** (`(app)/query-provider.tsx`): data is fresh for 30 seconds, then reloads quietly when you come back to the page or the tab. Validation, permission and not-found errors are not retried; network and server errors are retried once. A 403 makes the app check the session once, and an expired session goes to `/login`.
 
@@ -306,9 +310,9 @@ Every error from Frappe becomes a `FrappeError` with `status`, `type` (Frappe's 
 
 `src/app/(app)/sales/customers/` is the first real screen and the pattern for list screens: status tabs with counts, a search over name and GSTIN (debounced 300 ms, sent as `orFilters`), sorting, paging, the empty states, and an "Add customer" dialog that checks the name and GSTIN in the browser, guesses the GST category from the GSTIN, and shows ERPNext's errors with `ErrorAlert`. ERPNext adds " - 1" to a repeated customer name, so the list shows the record name when it differs.
 
-### Sales document forms: Quotations
+### Sales document forms: Quotations and Sales Orders
 
-`src/app/(app)/sales/quotations/` is the pattern for every sales document (Sales Order, Delivery Note, Sales Invoice come next): a list like Customers, `new/`, and `[name]/` for an existing one, both showing the same `QuotationForm`. Decision: [D24](06-decisions.md#d24--sales-forms-are-calculated-by-erpnext-on-the-server-without-saving).
+`src/app/(app)/sales/quotations/` and `sales/orders/` follow one pattern, which Delivery Note and Sales Invoice will follow too: a list page, `new/`, and `[name]/` for an existing one, both showing the same form (`QuotationForm`, `SalesOrderForm`). Decision: [D24](06-decisions.md#d24--sales-forms-are-calculated-by-erpnext-on-the-server-without-saving).
 
 ```
  user picks customer / item / qty / rate
@@ -327,10 +331,20 @@ Every error from Frappe becomes a `FrappeError` with `status`, `type` (Frappe's 
 ```
 
 - **`_transaction/use-transaction-draft.ts`**: holds the document being edited. `change(update, { party, recalculate })` updates it; `party: true` (customer changed) asks ERPNext for the customer's addresses, place of supply and tax template; `recalculate: false` is for fields that change no amount (valid till, terms). Each item row has a `__key` so React keeps the right inputs while rows come back from the server; it is removed before sending. The browser warns before leaving a page with unsaved changes.
+- **`_transaction/transaction-list.tsx`**: the whole list page from a few settings (DocType, path, tabs, columns): status tabs with counts, search over number and customer, sort, paging, empty states.
+- **`_transaction/document-loader.tsx`**: loads one document for `[name]/`, with the skeleton and ERPNext's error (not found, no permission).
+- **`_transaction/document-actions.tsx`**: `useDocumentActions` (Save as draft, Save and submit, Cancel, with toasts and the move from `/new` to `/NAME`) and `useConfirm` (one confirm dialog per form).
 - **`_transaction/parts.tsx`**: `TransactionItems` (the items table: item search, qty with its unit, rate, amount from ERPNext, the item's GST rate), `TransactionSummary` (subtotal, each tax row, rounding, total, amount in words, and the action buttons), `PartyCard` (billing address, GSTIN, place of supply).
 - **The browser checks** only that there is a customer and at least one item with a quantity. Everything else (prices, taxes, HSN codes, mandatory fields) is ERPNext's, shown with `ErrorAlert`.
-- **After submit** the form is read-only and offers "Cancel quotation". A cancelled quotation shows a note; ERPNext's "Amend" comes later.
-- **Status tabs** on the list: All, Draft, Open (Open and Replied), Ordered (Ordered and Partially Ordered), Lost, Expired.
+- **After submit** the form is read-only. A cancelled document shows a note; ERPNext's "Amend" comes later.
+- **The next document in a chain** opens as an unsaved form from a URL: an open quotation's "Make sales order" goes to `/sales/orders/new?quotation=NAME`, where `useMappedDoc` asks ERPNext's `make_sales_order` for the order (customer, items, prices, taxes, each row linked to its quotation row). Nothing is saved until the user saves. See [D25](06-decisions.md#d25--the-next-document-in-a-chain-opens-as-an-unsaved-form-from-a-url).
+
+**Quotation:** tabs All, Draft, Open (Open and Replied), Ordered (Ordered and Partially Ordered), Lost, Expired. A submitted quotation offers "Cancel quotation" and, while Open, Replied or Partially Ordered, "Make sales order".
+
+**Sales Order** (Lumen screen 14):
+- Fields: customer, customer's PO number, order date, **Deliver by** (required; copied to every row, because ERPNext sets the order's date to the latest row date on save), **Deliver from** (optional warehouse, copied to every row like Desk; empty means the item's or the company's default warehouse).
+- After submit: Lumen's progress strip (Quoted → Confirmed → Delivered → Invoiced) with "Delivered 0% · Billed 0%", and the actions Put on hold / Resume, Close / Re-open (ERPNext's `update_status`) and Cancel order. Submitting or cancelling an order refreshes its quotation (Ordered / Open again).
+- List: Lumen's columns (Order, Customer, Date, Deliver by, Value, Delivery, Billing). ERPNext's combined status ("To Deliver and Bill") is not shown; a draft, cancelled, on-hold or closed order shows that status in the Delivery column. Tabs: All, Draft, To deliver, To bill, Completed, On hold.
 
 ### Low-level helpers
 
@@ -411,5 +425,6 @@ The dev server (`npm run dev`) starts by itself in the `web` container. To see i
 - The design system is complete (steps 1–5). Decisions: [D17](06-decisions.md#d17--our-own-design-system-on-radix-and-tailwind) to [D20](06-decisions.md#d20--one-app-shell-the-menu-is-data-filtered-by-role).
 - The data layer is done, with Sales → Customers as the reference screen.
 - Selling, step 1: Quotations (list, form, save, submit, cancel), the pattern for every sales document.
-- Next: Sales Order (made from a quotation with `makeMappedDoc`, with delivery and billing progress), then Delivery Note and Sales Invoice.
+- Selling, step 2: Sales Orders (from a quotation or blank, delivery date and warehouse, progress, hold, close, cancel).
+- Next: Delivery Note (made from an order with `make_delivery_note`, stock leaves the warehouse), then Sales Invoice.
 - Screens are built the hybrid way: key screens hand-designed, the rest drawn from ERPNext's form definitions. See [D21](06-decisions.md#d21--screens-are-built-the-hybrid-way).

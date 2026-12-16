@@ -275,3 +275,16 @@ None right now. "How screens are built" was decided on 2026-12-16: see [D21](#d2
   - **Copying ERPNext's JavaScript** into Next.js: thousands of lines to keep in step with every ERPNext and India Compliance update; GST would drift.
   - **Calling `get_party_details` and `get_item_details` from the browser and adding up totals in the browser:** several calls per change, and the tax and rounding rules would still be ours.
   - **Saving a draft on every change** and reading back ERPNext's values: creates documents the user never asked for, uses up numbers, and each save runs full validation that fails on half-filled forms.
+
+## D25 – The next document in a chain opens as an unsaved form from a URL
+
+**Date:** 2026-12-16 · **Status:** decided
+
+- **Decision:** "Make sales order" on a quotation goes to `/sales/orders/new?quotation=NAME`. That page asks ERPNext for the mapped document (`frappe.model.mapper.make_mapped_doc` with `erpnext.selling.doctype.quotation.quotation.make_sales_order`) and shows it in the normal order form, unsaved. The user adds what ERPNext doesn't copy (delivery date; the order date is today) and saves. Delivery Note from an order and Sales Invoice from an order or delivery will work the same way (`?order=NAME`).
+- **Why:**
+  - It is what Desk does ("Create → Sales Order" opens an unsaved form), and ERPNext's mapper decides what is copied: rows already ordered are left out, each row is linked to its source row, so the quotation's status ("Partially Ordered", "Ordered") stays right.
+  - The source is in the URL, so reloading the page or sharing the link makes the same form again.
+- **Rejected:**
+  - **Saving the new order at once** (one click, then edit): leaves drafts nobody asked for when the user changes their mind.
+  - **Handing the mapped document to the next page in memory:** lost on reload; the URL way costs one extra call.
+
