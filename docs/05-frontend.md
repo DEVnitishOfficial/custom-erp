@@ -26,6 +26,7 @@ web/
 │   │   │   │   ├── customers/    Customers list + add dialog (the list pattern)
 │   │   │   │   ├── quotations/   list, new/, [name]/ and the quotation form (the document form pattern)
 │   │   │   │   ├── orders/       sales orders: list, new/ (?quotation=), [name]/, the order form
+│   │   │   │   ├── delivery/     pending deliveries + delivery notes: list, new/ (?order=), [name]/, the delivery form
 │   │   │   │   └── _transaction/ shared by every sales document: list page, loader, draft hook, actions, items, summary
 │   │   │   └── [...slug]/        placeholder for every menu page without a screen yet
 │   │   ├── login/page.tsx        "/login": login (Lumen screen 7)
@@ -310,7 +311,7 @@ Every error from Frappe becomes a `FrappeError` with `status`, `type` (Frappe's 
 
 `src/app/(app)/sales/customers/` is the first real screen and the pattern for list screens: status tabs with counts, a search over name and GSTIN (debounced 300 ms, sent as `orFilters`), sorting, paging, the empty states, and an "Add customer" dialog that checks the name and GSTIN in the browser, guesses the GST category from the GSTIN, and shows ERPNext's errors with `ErrorAlert`. ERPNext adds " - 1" to a repeated customer name, so the list shows the record name when it differs.
 
-### Sales document forms: Quotations and Sales Orders
+### Sales document forms: Quotations, Sales Orders, Delivery Notes
 
 `src/app/(app)/sales/quotations/` and `sales/orders/` follow one pattern, which Delivery Note and Sales Invoice will follow too: a list page, `new/`, and `[name]/` for an existing one, both showing the same form (`QuotationForm`, `SalesOrderForm`). Decision: [D24](06-decisions.md#d24--sales-forms-are-calculated-by-erpnext-on-the-server-without-saving).
 
@@ -337,6 +338,7 @@ Every error from Frappe becomes a `FrappeError` with `status`, `type` (Frappe's 
 - **`_transaction/parts.tsx`**: `TransactionItems` (the items table: item search, qty with its unit, rate, amount from ERPNext, the item's GST rate), `TransactionSummary` (subtotal, each tax row, rounding, total, amount in words, and the action buttons), `PartyCard` (billing address, GSTIN, place of supply).
 - **The browser checks** only that there is a customer and at least one item with a quantity. Everything else (prices, taxes, HSN codes, mandatory fields) is ERPNext's, shown with `ErrorAlert`.
 - **After submit** the form is read-only. A cancelled document shows a note; ERPNext's "Amend" comes later.
+- **POSTs when a page opens need the session first**: Frappe refuses a POST without the CSRF token, which arrives with the session. `DocumentLoader` waits for `useSession()`, and the `new/` pages pass `session ? source : null` to `useMappedDoc`. Without this, opening such a page directly (a link or a reload) fails with "Invalid Request".
 - **The next document in a chain** opens as an unsaved form from a URL: an open quotation's "Make sales order" goes to `/sales/orders/new?quotation=NAME`, where `useMappedDoc` asks ERPNext's `make_sales_order` for the order (customer, items, prices, taxes, each row linked to its quotation row). Nothing is saved until the user saves. See [D25](06-decisions.md#d25--the-next-document-in-a-chain-opens-as-an-unsaved-form-from-a-url).
 
 **Quotation:** tabs All, Draft, Open (Open and Replied), Ordered (Ordered and Partially Ordered), Lost, Expired. A submitted quotation offers "Cancel quotation" and, while Open, Replied or Partially Ordered, "Make sales order".
@@ -344,7 +346,15 @@ Every error from Frappe becomes a `FrappeError` with `status`, `type` (Frappe's 
 **Sales Order** (Lumen screen 14):
 - Fields: customer, customer's PO number, order date, **Deliver by** (required; copied to every row, because ERPNext sets the order's date to the latest row date on save), **Deliver from** (optional warehouse, copied to every row like Desk; empty means the item's or the company's default warehouse).
 - After submit: Lumen's progress strip (Quoted → Confirmed → Delivered → Invoiced) with "Delivered 0% · Billed 0%", and the actions Put on hold / Resume, Close / Re-open (ERPNext's `update_status`) and Cancel order. Submitting or cancelling an order refreshes its quotation (Ordered / Open again).
+- **Create delivery** (top right, as in Lumen) on submitted orders with goods still to deliver.
 - List: Lumen's columns (Order, Customer, Date, Deliver by, Value, Delivery, Billing). ERPNext's combined status ("To Deliver and Bill") is not shown; a draft, cancelled, on-hold or closed order shows that status in the Delivery column. Tabs: All, Draft, To deliver, To bill, Completed, On hold.
+
+**Delivery Note** (Lumen screen 15, "Dispatch goods"):
+- `/sales/delivery` starts with **Pending deliveries**: submitted orders with goods still to deliver, the due date first (Pending, Partly Delivered or Overdue). A click opens `/sales/delivery/new?order=NAME`, made by ERPNext's `make_delivery_note`: only what is still to deliver, each row linked to its order row. Below it, the delivery notes: tabs All, Draft, To bill, Completed, Cancelled.
+- Fields: customer (locked when the rows come from an order), **dispatch date** (another date than today sets `set_posting_time`, otherwise ERPNext posts at the moment of saving), **warehouse** (copied to every row; ERPNext then reads the stock there), transporter name and vehicle number (for the e-way bill later), instructions.
+- Each row shows **"In stock 48"** under the quantity (`TransactionItems showStock`), red ("Only 10 in stock") when the row asks for more. Submitting is stopped in the browser then; ERPNext would refuse it anyway. Lower a quantity to deliver part now and the rest later: the next delivery from the order offers what is left. The form asks ERPNext once when it opens (`prepareOnLoad`), so a saved draft shows today's stock.
+- The transporter is a name, not a link to a Supplier: sales users can't search suppliers.
+- Submitting takes the goods out of stock and updates the order (Delivered %); cancelling puts them back.
 
 ### Low-level helpers
 
@@ -417,6 +427,7 @@ The dev server (`npm run dev`) starts by itself in the `web` container. To see i
 
 - `next.config.ts` has `cacheComponents: true` and `partialPrefetching: true` (the create-next-app 16.5 defaults).
 - Next.js 16.5 writes an `AGENTS.md` file (instructions for AI coding tools) on every `next dev`. We turned that off with `agentRules: false` and `experimental.agentUpgrade: false`.
+- With Cache Components, Next.js keeps recently visited pages mounted but hidden (React `<Activity>`), so going back is instant and keeps their state. Browser tests must look only at visible elements (Playwright: `.filter({ visible: true })`), or they find the hidden page's fields too.
 - The bundled Next.js docs are in `node_modules/next/dist/docs/`. Check them when an API behaves differently from older Next.js versions.
 
 ## What comes next
@@ -426,5 +437,6 @@ The dev server (`npm run dev`) starts by itself in the `web` container. To see i
 - The data layer is done, with Sales → Customers as the reference screen.
 - Selling, step 1: Quotations (list, form, save, submit, cancel), the pattern for every sales document.
 - Selling, step 2: Sales Orders (from a quotation or blank, delivery date and warehouse, progress, hold, close, cancel).
-- Next: Delivery Note (made from an order with `make_delivery_note`, stock leaves the warehouse), then Sales Invoice.
+- Selling, step 3: Delivery (pending deliveries, delivery notes from an order or blank, stock per row, partial delivery, cancel).
+- Next: Sales Invoice (from an order or a delivery), then Receivables.
 - Screens are built the hybrid way: key screens hand-designed, the rest drawn from ERPNext's form definitions. See [D21](06-decisions.md#d21--screens-are-built-the-hybrid-way).

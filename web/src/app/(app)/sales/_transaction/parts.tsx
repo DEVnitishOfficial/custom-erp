@@ -18,6 +18,7 @@ import {
   TotalsPanel,
   type TotalsRow,
 } from "@/components/brand";
+import { cn } from "@/lib/cn";
 
 import { newRowKey, type TransactionDoc, type TransactionItem } from "./use-transaction-draft";
 
@@ -32,10 +33,13 @@ export function TransactionItems({
   doc,
   readOnly,
   onRowsChange,
+  showStock = false,
 }: {
   doc: TransactionDoc;
   readOnly: boolean;
   onRowsChange: (rows: TransactionItem[]) => void;
+  /** Delivery: "In stock 48" under the quantity (ERPNext's actual_qty in the row's warehouse). */
+  showStock?: boolean;
 }) {
   return (
     <ItemsTable<TransactionItem>
@@ -94,20 +98,24 @@ export function TransactionItems({
           header: "Qty",
           align: "right",
           width: "min-w-28",
-          cell: (r, c) =>
-            c.readOnly ? (
-              <span>
-                {r.qty} {r.uom}
-              </span>
-            ) : (
-              <NumberField
-                aria-label={c.label}
-                value={r.qty}
-                onValueChange={(v) => c.update({ qty: v })}
-                min={0}
-                unit={r.uom}
-              />
-            ),
+          cell: (r, c) => (
+            <div className="space-y-1">
+              {c.readOnly ? (
+                <span>
+                  {r.qty} {r.uom}
+                </span>
+              ) : (
+                <NumberField
+                  aria-label={c.label}
+                  value={r.qty}
+                  onValueChange={(v) => c.update({ qty: v })}
+                  min={0}
+                  unit={r.uom}
+                />
+              )}
+              {showStock && !c.readOnly && <StockNote row={r} />}
+            </div>
+          ),
         },
         {
           key: "rate",
@@ -136,6 +144,18 @@ export function TransactionItems({
         },
       ]}
     />
+  );
+}
+
+/** Stock in the row's warehouse; red when the row asks for more. Services (actual_qty null) show nothing. */
+function StockNote({ row }: { row: TransactionItem }) {
+  const stock = row.actual_qty;
+  if (typeof stock !== "number" || !row.item_code) return null;
+  const short = (row.qty ?? 0) > stock;
+  return (
+    <Text variant="small" className={cn("text-right", short && "font-semibold text-danger")}>
+      {short ? `Only ${stock} in stock` : `In stock ${stock}`}
+    </Text>
   );
 }
 

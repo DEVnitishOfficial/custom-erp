@@ -17,7 +17,8 @@ export function NewSalesOrder() {
   const session = useSession();
   const quotation = useSearchParams().get("quotation");
   // ERPNext copies the customer, items, prices and taxes, and links each row to its quotation row.
-  const mapped = useMappedDoc<SalesOrderDoc>(FROM_QUOTATION, quotation);
+  // A POST: wait for the session, which brings the CSRF token Frappe needs.
+  const mapped = useMappedDoc<SalesOrderDoc>(FROM_QUOTATION, session ? quotation : null);
 
   if (mapped.error) {
     return (

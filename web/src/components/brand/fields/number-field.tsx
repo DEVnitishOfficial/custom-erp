@@ -48,6 +48,18 @@ function NumberField({
 }: NumberFieldProps) {
   // The raw text while the field has focus; null when showing the formatted value.
   const [editing, setEditing] = React.useState<string | null>(null);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const selectAll = React.useRef(false);
+
+  // On focus the text changes from 1,23,456.50 to 123456.5. Select it right after
+  // React writes it, before the next keystroke, so typing replaces the old number.
+  // (Selecting a frame later let fast typing land after the old digits: 60 → 6040.)
+  React.useLayoutEffect(() => {
+    if (selectAll.current && editing != null) {
+      selectAll.current = false;
+      inputRef.current?.select();
+    }
+  }, [editing]);
 
   const shown = editing ?? (value == null ? "" : formatNumber(value, precision));
   const allowNegative = min == null || min < 0;
@@ -65,6 +77,7 @@ function NumberField({
   return (
     <Input
       {...props}
+      ref={inputRef}
       type="text"
       inputMode="decimal"
       autoComplete="off"
@@ -73,10 +86,8 @@ function NumberField({
       trailing={unit}
       className={cn("text-right", className)}
       onFocus={(e) => {
+        selectAll.current = true;
         setEditing(value == null ? "" : String(value));
-        // Select everything, so typing replaces the old number.
-        const target = e.currentTarget;
-        requestAnimationFrame(() => target.select());
         onFocus?.(e);
       }}
       onChange={(e) => {
