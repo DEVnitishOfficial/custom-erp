@@ -91,6 +91,7 @@ A Sales Order can also go straight to a Sales Invoice (`make_sales_invoice`, sal
 | App frame: login, session, menu by role | Done |
 | Data layer for ERPNext documents, first screen (Customers) | Done |
 | Selling screens: Quotations (list, form, GST calculated by ERPNext) | Done |
-| Selling screens: Sales Order, Delivery Note, Sales Invoice | Next |
+| Selling screens: Sales Orders (from a quotation, progress, hold, close) | Done |
+| Selling screens: Delivery Note, Sales Invoice | Next |
 | Phase 1 screens: O2C, then P2P | Not started |
 | Deployment (cloud not chosen) | Not started |

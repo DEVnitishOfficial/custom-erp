@@ -16,7 +16,8 @@ import type { Tone } from "../tokens/tones";
  * Sources: the `status` Select options of Quotation, Sales Order, Delivery
  * Note, Sales Invoice, Purchase Order, Purchase Receipt, Purchase Invoice,
  * Payment Entry, Material Request, Request for Quotation, Supplier Quotation,
- * Work Order, Lead and Opportunity; India Compliance's einvoice_status and
+ * Work Order, Lead and Opportunity; Sales Order's delivery_status and
+ * billing_status; India Compliance's einvoice_status and
  * e_waybill_status (gst_india/constants/custom_fields.py).
  *
  * Lumen decides where it shows a status (an Unpaid invoice is neutral: it is
@@ -29,6 +30,8 @@ const STATUS_TONES: Record<string, Tone> = {
   Paid: "success",
   Ordered: "success",
   Delivered: "success",
+  "Fully Delivered": "success",
+  "Fully Billed": "success",
   Received: "success",
   Transferred: "success",
   Issued: "success",
@@ -43,6 +46,10 @@ const STATUS_TONES: Record<string, Tone> = {
   "Partially Ordered": "warning",
   "Partially Billed": "warning",
   "Partly Billed": "warning",
+  "Partly Delivered": "warning",
+  // a submitted order still waiting for delivery or billing (Lumen: "Pending")
+  "Not Delivered": "warning",
+  "Not Billed": "warning",
   "Partially Received": "warning",
   "Stock Partially Reserved": "warning",
   "On Hold": "warning",

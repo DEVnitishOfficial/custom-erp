@@ -1,25 +1,16 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ShoppingCart } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import {
   Alert,
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
   Button,
   Card,
   CardBody,
   CardHeader,
   DateField,
-  DialogFooter,
-  DialogHeader,
   ErrorAlert,
   FieldGrid,
   FormField,
@@ -30,13 +21,12 @@ import {
   StatusPill,
   Text,
   Textarea,
-  toast,
 } from "@/components/brand";
 import { formatDate } from "@/lib/format";
-import { useCancelDoc, useSaveDoc, useSubmitDoc } from "@/lib/queries";
 
+import { useConfirm, useDocumentActions } from "../_transaction/document-actions";
 import { PartyCard, TransactionItems, TransactionSummary } from "../_transaction/parts";
-import { toServer, type TransactionDoc, useTransactionDraft } from "../_transaction/use-transaction-draft";
+import { type TransactionDoc, useTransactionDraft } from "../_transaction/use-transaction-draft";
 
 /*
  * Quotation: new, draft (editable), open (submitted) or cancelled (read-only).
@@ -44,6 +34,7 @@ import { toServer, type TransactionDoc, useTransactionDraft } from "../_transact
  * - fields change at once; ERPNext fills item details, taxes and totals after a pause
  * - the browser checks only what the user must fill (customer, items, qty)
  * - Save as draft / Save and submit; a submitted quotation can be cancelled
+ * - an open quotation makes a sales order (/sales/orders/new?quotation=NAME)
  */
 
 export type QuotationDoc = TransactionDoc & {
@@ -59,17 +50,14 @@ export type QuotationDoc = TransactionDoc & {
 
 type FieldErrors = { party_name?: string; items?: string };
 
+/** Statuses from which ERPNext makes a sales order (quotation.py, make_sales_order). */
+const ORDERABLE = ["Open", "Replied", "Partially Ordered"];
+
 export function QuotationForm({ initial }: { initial: QuotationDoc }) {
-  const router = useRouter();
   const editable = (initial.docstatus ?? 0) === 0;
   const { doc, change, reset, preparing, prepareError, dirty } = useTransactionDraft(initial, { editable });
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [confirm, setConfirm] = useState<"submit" | "cancel" | null>(null);
-
-  const save = useSaveDoc<QuotationDoc>("Quotation");
-  const submit = useSubmitDoc<QuotationDoc>("Quotation");
-  const cancel = useCancelDoc<QuotationDoc>("Quotation");
-  const busy = save.isPending || submit.isPending || cancel.isPending;
+  const confirm = useConfirm();
   const isNew = !doc.name;
 
   function check(): boolean {
@@ -85,38 +73,7 @@ export function QuotationForm({ initial }: { initial: QuotationDoc }) {
     return !found.party_name && !found.items;
   }
 
-  function afterSave(saved: QuotationDoc, message: string) {
-    reset(saved);
-    toast.success(message);
-    if (isNew) router.replace(`/sales/quotations/${encodeURIComponent(saved.name)}`);
-  }
-
-  function handleSave() {
-    if (!check()) return;
-    submit.reset();
-    save.mutate(toServer(doc), {
-      onSuccess: (saved) => afterSave(saved, `${saved.name} saved as draft`),
-    });
-  }
-
-  function handleSubmit() {
-    setConfirm(null);
-    if (!check()) return;
-    const doSubmit = (saved: QuotationDoc) =>
-      submit.mutate(saved, {
-        onSuccess: (done) => afterSave(done, `${done.name} submitted`),
-      });
-    // Save first when there are changes (or it was never saved), then submit what ERPNext saved.
-    if (isNew || dirty) save.mutate(toServer(doc), { onSuccess: doSubmit });
-    else doSubmit(toServer(doc));
-  }
-
-  function handleCancel() {
-    setConfirm(null);
-    cancel.mutate(doc.name, {
-      onSuccess: (done) => afterSave(done, `${done.name} cancelled`),
-    });
-  }
+  const actions = useDocumentActions({ doctype: "Quotation", path: "/sales/quotations", doc, dirty, reset, check });
 
   const title = isNew ? "New quotation" : doc.name;
   const description = [doc.customer_name, doc.transaction_date && formatDate(doc.transaction_date, "long")]
@@ -138,7 +95,7 @@ export function QuotationForm({ initial }: { initial: QuotationDoc }) {
         }
       />
 
-      <ErrorAlert error={save.error ?? submit.error ?? cancel.error} title="ERPNext did not accept this" />
+      <ErrorAlert error={actions.error} title="ERPNext did not accept this" />
       {doc.docstatus === 2 && (
         <Alert tone="neutral" title="This quotation is cancelled">
           It can no longer be changed or ordered.
@@ -157,27 +114,53 @@ export function QuotationForm({ initial }: { initial: QuotationDoc }) {
               actions={
                 editable ? (
                   <>
-                    <Button
-                      variant="secondary"
-                      onClick={handleSave}
-                      loading={save.isPending && !submit.isPending}
-                      disabled={busy}
-                    >
+                    <Button variant="secondary" onClick={actions.save} loading={actions.saving} disabled={actions.busy}>
                       Save as draft
                     </Button>
-                    <Button onClick={() => check() && setConfirm("submit")} loading={submit.isPending} disabled={busy}>
+                    <Button
+                      onClick={() =>
+                        check() &&
+                        confirm.ask({
+                          title: "Submit this quotation?",
+                          description:
+                            "After submitting, the quotation can't be edited. It can still be cancelled, and orders can be made from it.",
+                          action: "Submit",
+                          run: actions.submit,
+                        })
+                      }
+                      loading={actions.submitting}
+                      disabled={actions.busy}
+                    >
                       Save and submit
                     </Button>
                   </>
                 ) : doc.docstatus === 1 ? (
-                  <Button
-                    variant="secondary"
-                    onClick={() => setConfirm("cancel")}
-                    loading={cancel.isPending}
-                    disabled={busy}
-                  >
-                    Cancel quotation
-                  </Button>
+                  <>
+                    <Button
+                      variant="secondary"
+                      onClick={() =>
+                        confirm.ask({
+                          title: `Cancel ${doc.name}?`,
+                          description:
+                            "A cancelled quotation stays in the records but can't be ordered. This can't be undone.",
+                          action: "Cancel quotation",
+                          tone: "danger",
+                          run: actions.cancel,
+                        })
+                      }
+                      loading={actions.cancelling}
+                      disabled={actions.busy}
+                    >
+                      Cancel quotation
+                    </Button>
+                    {ORDERABLE.includes(doc.status ?? "") && (
+                      <Button asChild>
+                        <Link href={`/sales/orders/new?quotation=${encodeURIComponent(doc.name)}`}>
+                          <ShoppingCart /> Make sales order
+                        </Link>
+                      </Button>
+                    )}
+                  </>
                 ) : undefined
               }
             />
@@ -267,29 +250,7 @@ export function QuotationForm({ initial }: { initial: QuotationDoc }) {
         </Card>
       </PageColumns>
 
-      <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
-        <AlertDialogContent>
-          <DialogHeader>
-            <AlertDialogTitle>
-              {confirm === "cancel" ? `Cancel ${doc.name}?` : "Submit this quotation?"}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirm === "cancel"
-                ? "A cancelled quotation stays in the records but can't be ordered. This can't be undone."
-                : "After submitting, the quotation can't be edited. It can still be cancelled, and orders can be made from it."}
-            </AlertDialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <AlertDialogCancel>Go back</AlertDialogCancel>
-            <AlertDialogAction
-              tone={confirm === "cancel" ? "danger" : "primary"}
-              onClick={confirm === "cancel" ? handleCancel : handleSubmit}
-            >
-              {confirm === "cancel" ? "Cancel quotation" : "Submit"}
-            </AlertDialogAction>
-          </DialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {confirm.dialog}
     </Page>
   );
 }
