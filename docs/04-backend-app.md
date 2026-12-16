@@ -24,7 +24,10 @@ When the app is installed on a site, Frappe first installs these two if they are
 custom_erp_backend/                 ← repo root (bench installs apps from here)
 ├── custom_erp_backend/             ← the Python package
 │   ├── api/                        APIs for the Next.js frontend (one file per area)
-│   │   └── session.py              who is logged in: roles, company, today, CSRF token
+│   │   ├── session.py              who is logged in: roles, company, today, CSRF token
+│   │   └── transaction.py          fill and calculate a sales document without saving it
+│   ├── dev/
+│   │   └── sample_data.py          test company GSTIN, items, customers (developer mode only)
 │   ├── hooks.py                    how the app plugs into Frappe (events, overrides, fixtures)
 │   ├── modules.txt                 the app's modules ("Custom Erp Backend")
 │   ├── patches.txt  patches/       data migration patches
@@ -50,10 +53,36 @@ custom_erp_backend/api/session.py → get_session_info()
 | Method | URL | Returns |
 | --- | --- | --- |
 | GET | `/api/method/custom_erp_backend.api.session.get_session_info` | Logged out: `{"user": "Guest"}`. Logged in: `user`, `full_name`, `user_image`, `user_type`, `roles`, `company`, `currency`, `companies`, `today`, `setup_complete`, `csrf_token`. |
+| POST | `/api/method/custom_erp_backend.api.transaction.prepare` | Body: `doc` (the document being edited, saved or not) and `party_changed`. Returns the same document filled and calculated by ERPNext, **not saved**. Quotation, Sales Order, Delivery Note and Sales Invoice only. |
 
 **Why `get_session_info` exists:** for a logged-in user, Frappe accepts POST, PUT and DELETE only with the session's CSRF token in the header `X-Frappe-CSRF-Token` (checked in `frappe/auth.py`, `validate_csrf_token`). Desk gets the token from its own page HTML. Our Next.js frontend has no such page, so it asks this API. The token comes from Frappe's own `frappe.sessions.get_csrf_token()`.
 
 The other fields feed the app frame: `roles` decide which menu entries show, `company` and `currency` are the defaults for new documents, and `today` is the server's date (system time zone), so the browser clock never decides a posting date. `user_type` is "System User" for staff; portal accounts ("Website User") get a "can't use the app" page.
+
+**Why `prepare` exists:** in Desk, picking a customer or an item fills prices, addresses, GST and totals at once, with about 7,000 lines of ERPNext JavaScript that our frontend does not have. `prepare` does the same with ERPNext's own Python, on a copy that is never saved ([D24](06-decisions.md#d24--sales-forms-are-calculated-by-erpnext-on-the-server-without-saving)):
+
+```
+ browser: customer = Kiran Retail, items = [CHAIR-ERGO × 2]
+   │  POST prepare {doc, party_changed: true}
+   ▼
+ 1. permission check: create (new) or write (existing) on that DocType
+ 2. savepoint, then frappe.get_doc(doc)              ← an unsaved document in memory
+ 3. party_changed → get_party_details(...)           ← India Compliance adds place of supply,
+    copy addresses, GSTINs, tax template, tax rows      GSTINs and the IGST or CGST+SGST template
+ 4. set_missing_values()                             ← item name, UOM, price, HSN, item tax template
+    calculate_taxes_and_totals(), set_total_in_words()
+ 5. return doc.as_dict(); roll back to the savepoint ← nothing is written
+```
+
+Rates the user typed are kept (only empty rates take the price list rate). The real save still goes through `frappe.client.save`, where ERPNext validates and calculates again, so `prepare` can never let a wrong value in.
+
+### Sample data for development
+
+`custom_erp_backend/dev/sample_data.py` makes the dev site ready for the selling screens: it registers the company for GST in Delhi (a test GSTIN and address, only if it has none), and adds 5 items with HSN/SAC codes, 18% GST and selling prices, plus 4 customers (Sharma Traders in Delhi for CGST + SGST, Kiran Retail in Maharashtra and Nova Systems in Karnataka for IGST, and an unregistered Walk-in Customer). The GSTINs are made up but have valid check digits. It runs only in developer mode and skips what exists:
+
+```bash
+bench --site dev.localhost execute custom_erp_backend.dev.sample_data.create
+```
 
 ### We do not wrap standard ERPNext data
 
@@ -69,7 +98,7 @@ For standard documents (Customer, Item, Sales Order, ...), the frontend uses **F
 
 All are called as `/api/method/<name>`. The frontend wraps them in `web/src/lib/frappe-docs.ts` (see 05-frontend, "Calling Frappe: the data layer").
 
-We write our own API only when the built-in ones are not enough: combining several calls into one for a screen, or logic ERPNext does not have.
+We write our own API only when the built-in ones are not enough: combining several calls into one for a screen, logic ERPNext does not have, or ERPNext logic that only Desk's JavaScript calls (like `prepare`).
 
 ### How to add an API
 

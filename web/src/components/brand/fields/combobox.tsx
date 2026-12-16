@@ -202,7 +202,7 @@ function Combobox({
 /** cmdk marks the highlighted row with data-selected="true" (not data-highlighted). */
 const itemClasses = cn(
   floating.item,
-  "data-[selected=true]:bg-surface-muted data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50",
+  "data-[selected=true]:bg-surface-muted",
 );
 
 export { Combobox, type ComboboxOption, type ComboboxProps };

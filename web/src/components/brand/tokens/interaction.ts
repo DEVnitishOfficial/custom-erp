@@ -49,9 +49,13 @@ export const layer = {
 /** Look shared by everything that floats: menus, selects, popovers. */
 export const floating = {
   panel: "rounded-card border border-line-soft bg-surface text-ink shadow-overlay",
-  /** A row inside a menu or select list. */
+  /**
+   * A row inside a menu or select list. Radix marks a disabled row with
+   * data-disabled; cmdk writes data-disabled="false" on every row, so "false"
+   * must not count as disabled (else no row can be clicked).
+   */
   item:
-    "relative flex min-h-9 cursor-pointer select-none items-center gap-2 rounded-input px-2.5 text-body text-ink outline-none data-[highlighted]:bg-surface-muted data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-subtle",
+    "relative flex min-h-9 cursor-pointer select-none items-center gap-2 rounded-input px-2.5 text-body text-ink outline-none data-[highlighted]:bg-surface-muted data-[disabled]:not-data-[disabled=false]:pointer-events-none data-[disabled]:not-data-[disabled=false]:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-subtle",
   /** Open/close animation, grown from the trigger. */
   motion: "data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out",
 } as const;

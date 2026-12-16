@@ -22,6 +22,10 @@ web/
 │   │   │   ├── app-frame.tsx     session check, app shell, user menu, useSession()
 │   │   │   ├── navigation.tsx    the menu, with the roles that see each entry
 │   │   │   ├── page.tsx          "/": home
+│   │   │   ├── sales/
+│   │   │   │   ├── customers/    Customers list + add dialog (the list pattern)
+│   │   │   │   ├── quotations/   list, new/, [name]/ and the quotation form (the document form pattern)
+│   │   │   │   └── _transaction/ shared by every sales document form: draft hook, items, summary, party card
 │   │   │   └── [...slug]/        placeholder for every menu page without a screen yet
 │   │   ├── login/page.tsx        "/login": login (Lumen screen 7)
 │   │   └── design-system/        "/design-system" (+ /shell, /setup): preview of the design system (development only)
@@ -276,6 +280,7 @@ After any change, the returned document goes into the cache (its page shows it a
 | `saveDoc` | `frappe.client.save`: creates when there is no name, updates otherwise |
 | `submitDoc`, `cancelDoc`, `deleteDoc` | `frappe.client.submit`, `cancel`, `delete` |
 | `makeMappedDoc(method, source)` | `frappe.model.mapper.make_mapped_doc`: the next document in a chain (Sales Order → Delivery Note), filled but not saved, like Desk's "Create" button |
+| `prepareDoc(doc, partyChanged)` | Our `custom_erp_backend.api.transaction.prepare`: fills and calculates a sales document without saving it (see "Sales document forms") |
 
 Filters are Frappe's: `[["status", "=", "Unpaid"], ["posting_date", ">=", "2026-12-01"]]` or `{ customer: "Nova Systems" }`.
 
@@ -300,6 +305,32 @@ Every error from Frappe becomes a `FrappeError` with `status`, `type` (Frappe's 
 ### The reference screen: Sales → Customers
 
 `src/app/(app)/sales/customers/` is the first real screen and the pattern for list screens: status tabs with counts, a search over name and GSTIN (debounced 300 ms, sent as `orFilters`), sorting, paging, the empty states, and an "Add customer" dialog that checks the name and GSTIN in the browser, guesses the GST category from the GSTIN, and shows ERPNext's errors with `ErrorAlert`. ERPNext adds " - 1" to a repeated customer name, so the list shows the record name when it differs.
+
+### Sales document forms: Quotations
+
+`src/app/(app)/sales/quotations/` is the pattern for every sales document (Sales Order, Delivery Note, Sales Invoice come next): a list like Customers, `new/`, and `[name]/` for an existing one, both showing the same `QuotationForm`. Decision: [D24](06-decisions.md#d24--sales-forms-are-calculated-by-erpnext-on-the-server-without-saving).
+
+```
+ user picks customer / item / qty / rate
+   │
+   ▼
+ useTransactionDraft.change(...)       the form shows the change at once
+   │  400 ms after the last change
+   ▼
+ prepareDoc(doc, partyChanged)  ──►  backend prepare: ERPNext fills prices, addresses,
+   │                                   GST (CGST+SGST or IGST), totals, amount in words
+   ▼
+ the draft takes ERPNext's values      an older answer is dropped if the user typed again
+   │
+   ▼
+ Save as draft → frappe.client.save    Save and submit → save, then frappe.client.submit
+```
+
+- **`_transaction/use-transaction-draft.ts`**: holds the document being edited. `change(update, { party, recalculate })` updates it; `party: true` (customer changed) asks ERPNext for the customer's addresses, place of supply and tax template; `recalculate: false` is for fields that change no amount (valid till, terms). Each item row has a `__key` so React keeps the right inputs while rows come back from the server; it is removed before sending. The browser warns before leaving a page with unsaved changes.
+- **`_transaction/parts.tsx`**: `TransactionItems` (the items table: item search, qty with its unit, rate, amount from ERPNext, the item's GST rate), `TransactionSummary` (subtotal, each tax row, rounding, total, amount in words, and the action buttons), `PartyCard` (billing address, GSTIN, place of supply).
+- **The browser checks** only that there is a customer and at least one item with a quantity. Everything else (prices, taxes, HSN codes, mandatory fields) is ERPNext's, shown with `ErrorAlert`.
+- **After submit** the form is read-only and offers "Cancel quotation". A cancelled quotation shows a note; ERPNext's "Amend" comes later.
+- **Status tabs** on the list: All, Draft, Open (Open and Replied), Ordered (Ordered and Partially Ordered), Lost, Expired.
 
 ### Low-level helpers
 
@@ -352,6 +383,7 @@ Every signed-in page is in `src/app/(app)/` and gets the Lumen frame (sidebar, t
 - **The user menu** (bottom of the sidebar): Log out, and "Open ERPNext Desk" for System Managers.
 - **`useSession()`** gives a page the user, roles, company, currency, `today` and `csrf_token`. It is `null` for a moment while Frappe answers; show `<PageSkeleton />` then. The frame always renders the page, so its static parts appear at once and Next.js can prefetch it.
 - **Placeholder pages.** Every menu link without a screen shows "This screen is being built" (`(app)/[...slug]/page.tsx`). A real screen added at, for example, `(app)/sales/invoices/page.tsx` takes over that URL by itself. An unknown URL shows the 404 page (the status is 200, because the check runs in streamed content).
+- **Pages with a name in the URL** (`/sales/quotations/[name]`) are known only at request time. The sidebar and breadcrumb read the URL, so each is wrapped in its own `<Suspense>` in the frame; read `params` inside `<Suspense>` in the page too, or `next build` fails with "URL data outside of `<Suspense>`".
 - **Today's date** comes from the server (`session.today`), in the server's time zone. Never use the browser clock for posting or due dates.
 
 ## Commands
@@ -378,5 +410,6 @@ The dev server (`npm run dev`) starts by itself in the `web` container. To see i
 - The app frame is done (login, session, menu by role, placeholders).
 - The design system is complete (steps 1–5). Decisions: [D17](06-decisions.md#d17--our-own-design-system-on-radix-and-tailwind) to [D20](06-decisions.md#d20--one-app-shell-the-menu-is-data-filtered-by-role).
 - The data layer is done, with Sales → Customers as the reference screen.
-- Next: the Selling screens (quotation, sales order, delivery, invoice), starting with the document form pattern (items table, totals from ERPNext, submit).
+- Selling, step 1: Quotations (list, form, save, submit, cancel), the pattern for every sales document.
+- Next: Sales Order (made from a quotation with `makeMappedDoc`, with delivery and billing progress), then Delivery Note and Sales Invoice.
 - Screens are built the hybrid way: key screens hand-designed, the rest drawn from ERPNext's form definitions. See [D21](06-decisions.md#d21--screens-are-built-the-hybrid-way).

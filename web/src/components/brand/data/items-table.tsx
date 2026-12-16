@@ -103,7 +103,7 @@ function ItemsTable<T>({
 
   return (
     <div className={cn("space-y-3", className)}>
-      <div className="overflow-x-auto rounded-card border border-line-soft bg-surface shadow-card">
+      <div className="relative overflow-x-auto rounded-card border border-line-soft bg-surface shadow-card">
         <table ref={tableRef} aria-label={label} className="w-full border-collapse text-body">
           <thead className="bg-surface-raised">
             <tr className="border-b border-line-soft">

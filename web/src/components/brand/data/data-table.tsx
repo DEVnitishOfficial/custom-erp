@@ -129,7 +129,7 @@ function DataTable<T>({
       data-slot="data-table"
       className={cn("overflow-hidden rounded-card border border-line-soft bg-surface shadow-card", className)}
     >
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table aria-label={label} aria-busy={loading || undefined} className="w-full border-collapse text-body">
           <thead className={cn("sticky top-0 bg-surface-raised", layer.sticky)}>
             <tr className="border-b border-line-soft">

@@ -143,6 +143,9 @@ export function breadcrumbFor(path: string): Crumb[] {
   }
   if (!best) return [{ label: "Page" }];
   const crumbs = [...best.crumbs];
-  if (path !== best.href) crumbs.push({ label: decodeURIComponent(path.split("/").at(-1) ?? "") });
+  if (path !== best.href) {
+    const last = decodeURIComponent(path.split("/").at(-1) ?? "");
+    crumbs.push({ label: last === "new" ? "New" : last });
+  }
   return crumbs;
 }
