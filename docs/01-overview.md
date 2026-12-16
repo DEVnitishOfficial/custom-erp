@@ -97,6 +97,7 @@ A Sales Order can also go straight to a Sales Invoice (`make_sales_invoice`, sal
 | Payments: Receivables (receive against several invoices, record payment from an invoice) | Done |
 | Buying screens: Suppliers (GSTIN, TDS, payable) and Purchase Orders | Done |
 | Buying screens: Goods receipt (accepted and rejected quantities) | Done |
-| Buying screens: bills with TDS, payables | Next |
+| Buying screens: Bills with TDS, Payables | Done |
+| Requisitions, inventory, GST and TDS returns, reports | Next |
 | Phase 1 screens: O2C, then P2P | Not started |
 | Deployment (cloud not chosen) | Not started |
