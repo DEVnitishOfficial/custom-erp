@@ -14,6 +14,8 @@ export const INVOICE_CANCEL_ROLES = ["Accounts Manager"];
 export const SUPPLIER_CREATE_ROLES = ["Purchase Master Manager"];
 /** Purchase Order: create, submit, cancel. */
 export const PURCHASE_ROLES = ["Purchase User", "Purchase Manager"];
+/** Purchase Order: read. Accounts roles can't read orders (they bill from receipts). */
+export const ORDER_READ_ROLES = ["Purchase User", "Purchase Manager", "Stock User"];
 /**
  * Purchase Receipt (goods receipt): create, submit, cancel. ERPNext also gives these to
  * Stock User and Stock Manager, but they can't read the supplier's Address (only their

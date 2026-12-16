@@ -404,7 +404,7 @@ The shared parts are in `src/app/(app)/_transaction/`, used by selling and buyin
 - Items: Ordered (still expected from the order: its quantity minus what other receipts brought), **Accepted** (`qty`), **Rejected** (`rejected_qty`) and Complete or Partial. ERPNext requires received = accepted + rejected, and fills `received_qty` only when it is empty, so the form sets it on every change, as Desk's script does. Prices come from the order; the amounts are in the summary.
 - **Confirm receipt** submits it: accepted goods go into the warehouse, rejected goods into the rejected warehouse, and the order's Received % goes up (ERPNext counts rejected goods as received). **Cancel receipt** reverses it.
 - Only **Purchase User** makes receipts here. ERPNext also lets Stock User and Stock Manager create them, but making one reads the supplier's Address, which those roles can only read for addresses they own, so it fails for them in Desk too. See [D29](06-decisions.md#d29--goods-receipts-follow-what-standard-permissions-allow).
-- **Create bill** (top right) on a submitted receipt that is not fully billed, for the accounts roles.
+- **Create bill** (top right) on a submitted receipt that is not fully billed, for the accounts roles. Accounts users can open receipts but not orders, so for them the Ordered column is empty (`ORDER_READ_ROLES`).
 
 **Bills** (Purchase Invoice, `buying/bills/`, Lumen screen 24):
 - `/buying/bills`: tabs All, Draft, Unpaid, Overdue, Paid, Cancelled; columns Bill, Supplier, Supplier no., Date, Due, TDS, Net payable, To pay, Status.
