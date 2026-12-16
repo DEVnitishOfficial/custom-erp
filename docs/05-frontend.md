@@ -30,7 +30,8 @@ web/
 │   │   │   │   └── invoices/     sales invoices: list, new/ (?order= or ?delivery=), [name]/, the invoice form and paper view
 │   │   │   ├── buying/
 │   │   │   │   ├── suppliers/    Suppliers list (GSTIN, TDS, payable) + add dialog
-│   │   │   │   └── orders/       purchase orders: list, new/, [name]/, the order form
+│   │   │   │   ├── orders/       purchase orders: list, new/, [name]/, the order form
+│   │   │   │   └── receipts/     expected goods + goods receipts: list, new/ (?order=), [name]/, the receipt form
 │   │   │   ├── _transaction/     shared by every sales and buying document: list page, loader, draft hook, actions, items, summary, roles
 │   │   │   ├── payments/
 │   │   │   │   ├── receivables/  what customers owe + receive a payment (?invoice= from "Record payment")
@@ -393,6 +394,14 @@ The shared parts are in `src/app/(app)/_transaction/`, used by selling and buyin
 - After submit: Ordered → Received → Billed with "Received 0% · Billed 0%", and Put on hold / Resume, Close / Re-open (ERPNext's `purchase_order.update_status`), Cancel order.
 - List: Order, Supplier, Expected, Value, Received · billed, Status. Tabs: All, Draft, To receive, To bill, Completed, Cancelled.
 - Purchase User and Purchase Manager create and submit orders; other roles read them.
+- **Receive goods** (top right) on submitted orders with goods still to come.
+
+**Goods receipt** (Purchase Receipt, `buying/receipts/`, Lumen screen 23):
+- `/buying/receipts` starts with **Expected goods**: submitted orders with goods still to arrive, the earliest expected first. A click opens `/buying/receipts/new?order=NAME`, made by ERPNext's `make_purchase_receipt`: what is still to receive, each row linked to its order row. Below it, the receipts: tabs All, Draft, To bill, Completed, Cancelled.
+- Fields: supplier (locked when the rows come from an order), supplier challan (`supplier_delivery_note`), receipt date (another date than today sets `set_posting_time`), warehouse for accepted goods, and **Rejected goods go to** (`rejected_warehouse`, required when anything is rejected).
+- Items: Ordered (still expected from the order: its quantity minus what other receipts brought), **Accepted** (`qty`), **Rejected** (`rejected_qty`) and Complete or Partial. ERPNext requires received = accepted + rejected, and fills `received_qty` only when it is empty, so the form sets it on every change, as Desk's script does. Prices come from the order; the amounts are in the summary.
+- **Confirm receipt** submits it: accepted goods go into the warehouse, rejected goods into the rejected warehouse, and the order's Received % goes up (ERPNext counts rejected goods as received). **Cancel receipt** reverses it.
+- Only **Purchase User** makes receipts here. ERPNext also lets Stock User and Stock Manager create them, but making one reads the supplier's Address, which those roles can only read for addresses they own, so it fails for them in Desk too. See [D29](06-decisions.md#d29--goods-receipts-follow-what-standard-permissions-allow).
 
 ### Payments: Receivables
 
@@ -489,5 +498,6 @@ The dev server (`npm run dev`) starts by itself in the `web` container. To see i
 - Selling, step 4: Sales Invoices (from an order, a delivery or blank, optional stock update, paper view, PDF, balance, compliance, cancel by Accounts Manager).
 - Payments, step 1: Receivables (totals, receive a payment against several invoices, record payment from an invoice, cancel a payment).
 - Buying, step 1: Suppliers (GSTIN, TDS, payable, add) and Purchase Orders (supplier GST, required-by date, progress, hold, close, cancel).
-- Next: goods receipt, purchase bills with TDS, payables.
+- Buying, step 2: Goods receipt (expected goods, accepted and rejected quantities, rejected warehouse, cancel).
+- Next: purchase bills with TDS, payables.
 - Screens are built the hybrid way: key screens hand-designed, the rest drawn from ERPNext's form definitions. See [D21](06-decisions.md#d21--screens-are-built-the-hybrid-way).
