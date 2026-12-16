@@ -55,9 +55,26 @@ export function frappePost<T>(method: string, data: object = {}, csrfToken?: str
   });
 }
 
-export type SessionInfo =
-  | { user: "Guest" }
-  | { user: string; full_name: string; csrf_token: string };
+/** A logged-in user, as custom_erp_backend.api.session.get_session_info returns it. */
+export type AppSession = {
+  user: string;
+  full_name: string;
+  user_image: string | null;
+  /** "System User" may use the app; "Website User" (portal customers, suppliers) may not. */
+  user_type: string;
+  /** ERPNext roles. They decide which menu items show; Frappe checks the real permissions. */
+  roles: string[];
+  /** Default company and its currency. null on a site without companies. */
+  company: string | null;
+  currency: string | null;
+  companies: string[];
+  /** Today on the server, "YYYY-MM-DD". Use it for default dates, never the browser clock. */
+  today: string;
+  setup_complete: boolean;
+  csrf_token: string;
+};
+
+export type SessionInfo = { user: "Guest" } | AppSession;
 
 /** Who is logged in (from our backend app, custom_erp_backend). */
 export function getSessionInfo(): Promise<SessionInfo> {

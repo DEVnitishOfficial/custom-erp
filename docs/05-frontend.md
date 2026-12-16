@@ -17,9 +17,15 @@ web/
 │   ├── app/
 │   │   ├── layout.tsx            page frame, Inter font
 │   │   ├── globals.css           Lumen design tokens (every colour, size, corner, shadow)
-│   │   ├── page.tsx              "/": development check page (session status)
-│   │   ├── login/page.tsx        "/login": login form
+│   │   ├── (app)/                every signed-in page; "(app)" is not part of the URL
+│   │   │   ├── layout.tsx        wraps the pages in AppFrame
+│   │   │   ├── app-frame.tsx     session check, app shell, user menu, useSession()
+│   │   │   ├── navigation.tsx    the menu, with the roles that see each entry
+│   │   │   ├── page.tsx          "/": home
+│   │   │   └── [...slug]/        placeholder for every menu page without a screen yet
+│   │   ├── login/page.tsx        "/login": login (Lumen screen 7)
 │   │   └── design-system/        "/design-system" (+ /shell, /setup): preview of the design system (development only)
+│   ├── proxy.ts                  quick login check before a page is sent (see "The app frame")
 │   ├── components/
 │   │   └── brand/                our design system (see below)
 │   │       ├── index.ts          the only import path for screens
@@ -234,7 +240,7 @@ Always use the helpers in `src/lib/frappe.ts`, and always **relative URLs** (`/a
 | `frappePost(method, data, csrfToken)` | Change data: `POST /api/method/<method>` with the CSRF header |
 | `login(usr, pwd)` | `POST /api/method/login` |
 | `logout(csrfToken)` | `POST /api/method/logout` |
-| `getSessionInfo()` | Who is logged in, plus the CSRF token (our backend API) |
+| `getSessionInfo()` | Who is logged in: name, roles, company, currency, today's date on the server, the CSRF token (our backend API). Inside app pages, use `useSession()` instead |
 
 Errors from Frappe are thrown as `FrappeError`, with Frappe's own message (for example "Invalid Login. Try again.") and the HTTP status.
 
@@ -247,16 +253,40 @@ Errors from Frappe are thrown as `FrappeError`, with Frappe's own message (for e
                                         ◄───────────────────  Set-Cookie: sid=... (HttpOnly)
  2. GET  /api/method/custom_erp_backend.api.session.get_session_info
          (cookie sent automatically)    ───────────────────►  finds the session
-                                        ◄───────────────────  {user, full_name, csrf_token}
+                                        ◄───────────────────  {user, full_name, roles, company, today, csrf_token, ...}
  3. POST /api/method/logout
          header X-Frappe-CSRF-Token     ───────────────────►  token matches → logged out
 ```
 
 1. **Login.** The login page sends the user name and password. Frappe answers with the `sid` cookie. The cookie is **HttpOnly**: JavaScript cannot read it, the browser just sends it.
-2. **Session check.** Pages call `getSessionInfo()`. A logged-in user gets their name and the session's **CSRF token**.
+2. **Session check.** The app frame calls `getSessionInfo()` once. A logged-in user gets their name, roles, company and the session's **CSRF token**; pages read it with `useSession()`.
 3. **Changing data.** Every POST, PUT or DELETE from a logged-in user must carry the token in `X-Frappe-CSRF-Token`. Without it, Frappe answers 400 "Invalid Request". This protects users against other websites sending requests in their name.
 
-After login, the login page returns to the page in `?redirect-to=` (same-site paths only). Desk uses this: opening `/desk` while logged out goes to `/login?redirect-to=/desk`, our login page, and back to Desk.
+After login, the login page returns to the page in `?redirect-to=` (same-site paths only). Our proxy check sets it too: opening `/sales/invoices` while logged out goes to `/login?redirect-to=/sales/invoices`. Desk uses this: opening `/desk` while logged out goes to `/login?redirect-to=/desk`, our login page, and back to Desk.
+
+## The app frame
+
+Every signed-in page is in `src/app/(app)/` and gets the Lumen frame (sidebar, top bar) from `AppFrame`. Decision: [D22](06-decisions.md#d22--the-app-frame-checks-the-login-in-the-browser-the-menu-follows-roles).
+
+```
+ Browser opens /sales/invoices
+   │
+   ▼
+ src/proxy.ts ── no sid cookie, or sid=Guest ──► 307 /login?redirect-to=/sales/invoices
+   │ cookie present
+   ▼
+ page sent (static) ─► AppFrame asks get_session_info
+                          ├─ Guest (expired session) ─► /login?redirect-to=...
+                          ├─ Website User ───────────► "This account can't use the app"
+                          ├─ server down ────────────► "The server is not answering" + Try again
+                          └─ System User ────────────► sidebar with the menu for their roles
+```
+
+- **The menu** is in `(app)/navigation.tsx`. Each entry lists the ERPNext roles that see it; a parent shows when one of its children does. Example: a user with only Sales User sees Home, Sales (Overview, Quotations, Orders, Delivery, Invoices, Customers) and Reports. Hiding a menu entry is not security: Frappe checks permissions on every call.
+- **The user menu** (bottom of the sidebar): Log out, and "Open ERPNext Desk" for System Managers.
+- **`useSession()`** gives a page the user, roles, company, currency, `today` and `csrf_token`. It is `null` for a moment while Frappe answers; show `<PageSkeleton />` then. The frame always renders the page, so its static parts appear at once and Next.js can prefetch it.
+- **Placeholder pages.** Every menu link without a screen shows "This screen is being built" (`(app)/[...slug]/page.tsx`). A real screen added at, for example, `(app)/sales/invoices/page.tsx` takes over that URL by itself. An unknown URL shows the 404 page (the status is 200, because the check runs in streamed content).
+- **Today's date** comes from the server (`session.today`), in the server's time zone. Never use the browser clock for posting or due dates.
 
 ## Commands
 
@@ -279,6 +309,7 @@ The dev server (`npm run dev`) starts by itself in the `web` container. To see i
 
 ## What comes next
 
+- The app frame is done (login, session, menu by role, placeholders).
 - The design system is complete (steps 1–5). Decisions: [D17](06-decisions.md#d17--our-own-design-system-on-radix-and-tailwind) to [D20](06-decisions.md#d20--one-app-shell-the-menu-is-data-filtered-by-role).
-- Next: the real app frame (an `(app)` route group with `AppShell`, the menu filtered by roles, the logged-in check), then the screens.
-- How the real screens are built (hand-built, generated from ERPNext's form definitions, or a mix) is still **open**. See [06 – Decisions](06-decisions.md#open-how-screens-are-built).
+- Next: a small data layer (list, open, save, submit, cancel ERPNext documents; Frappe's errors shown next to the right field), then the Selling screens.
+- Screens are built the hybrid way: key screens hand-designed, the rest drawn from ERPNext's form definitions. See [D21](06-decisions.md#d21--screens-are-built-the-hybrid-way).

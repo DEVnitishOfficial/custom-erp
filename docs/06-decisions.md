@@ -6,23 +6,9 @@ When you make a new decision, add it here with the date, the reason, and the alt
 
 ---
 
-## Open: how screens are built
+## Open questions
 
-**Status:** open, to decide with the team before the first Phase 1 screen.
-
-**The problem:** a Sales Order has 172 fields, plus 112 fields per item row (counted on our dev site). ERPNext's Desk reacts as you type (pick an item → price, tax and stock appear) with about 7,000 lines of JavaScript (`sales_order.js`, `transaction.js`, `taxes_and_totals.js`). That code only runs inside Desk; our Next.js app does not get it.
-
-| | A. Hand-built | B. Metadata-driven | C. Hybrid |
-| --- | --- | --- | --- |
-| How | Each screen written by hand with fixed fields | One generic engine reads the form definition (`frappe.desk.form.load.getdoctype`) and draws any form or list | The engine draws forms and lists; key screens get a hand-designed layout file |
-| Lumen design | Exact | Generic | Exact on key screens |
-| Same fields as ERPNext | Only what we code | Always | Always |
-| A client adds a field in Customize Form | Code change | Appears by itself | Appears by itself |
-| Phase 1 effort | High, repeated per screen | High once | Medium |
-
-**In every option**, the "react as you type" behaviour comes from **ERPNext's server functions**, not copied JavaScript: `erpnext.stock.get_item_details.get_item_details` for item price, tax and stock, and the server's own total and tax calculation (`calculate_taxes_and_totals`) when a document is saved.
-
-**Current recommendation:** C, the hybrid.
+None right now. "How screens are built" was decided on 2026-12-16: see [D21](#d21--screens-are-built-the-hybrid-way).
 
 ---
 
@@ -212,4 +198,45 @@ When you make a new decision, add it here with the date, the reason, and the alt
 - **Rejected:**
   - **ERPNext's Workspace sidebar as the source of the menu:** it follows Desk's module layout, not Lumen's (Sales with Quotations, Orders, Delivery, Invoices, Customers).
   - **A collapsible icon-only sidebar on desktop:** Lumen doesn't have one; add it later if users ask.
+
+## D21 – Screens are built the hybrid way
+
+**Date:** 2026-12-16 · **Status:** decided (was the open question "how screens are built")
+
+**The problem:** a Sales Order has 172 fields, plus 112 fields per item row (counted on our dev site). ERPNext's Desk reacts as you type (pick an item → price, tax and stock appear) with about 7,000 lines of JavaScript (`sales_order.js`, `transaction.js`, `taxes_and_totals.js`). That code only runs inside Desk; our Next.js app does not get it.
+
+| | A. Hand-built | B. Metadata-driven | C. Hybrid |
+| --- | --- | --- | --- |
+| How | Each screen written by hand with fixed fields | One generic engine reads the form definition (`frappe.desk.form.load.getdoctype`) and draws any form or list | The engine draws forms and lists; key screens get a hand-designed layout file |
+| Lumen design | Exact | Generic | Exact on key screens |
+| Same fields as ERPNext | Only what we code | Always | Always |
+| A client adds a field in Customize Form | Code change | Appears by itself | Appears by itself |
+| Phase 1 effort | High, repeated per screen | High once | Medium |
+
+**In every option**, the "react as you type" behaviour comes from **ERPNext's server functions**, not copied JavaScript: `erpnext.stock.get_item_details.get_item_details` for item price, tax and stock, and the server's own total and tax calculation (`calculate_taxes_and_totals`) when a document is saved.
+
+- **Decision:** C, the hybrid.
+  - The 10–15 screens people use most (quotation, sales order, delivery, sales invoice, purchase order, goods receipt, purchase bill with TDS, payment, the lists and dashboards of Phase 1) are **hand-designed** to Lumen, from the design system.
+  - Everything else (masters such as Item, Customer and Supplier settings, rarely used documents, fields a client adds in Customize Form) is **drawn from ERPNext's form definitions** by one generic form and list.
+- **Why:** the screens used all day get the exact Lumen design and the fastest flow, without hand-coding hundreds of DocTypes. Fields a client adds still appear by themselves, which keeps ERPNext standard (D02).
+- **Rejected:**
+  - **A, everything hand-built:** each of 500+ DocTypes would need code, and every Customize Form change would need a developer.
+  - **B, everything generated:** key screens would look like a generic form, not Lumen, and lose the guided flow.
+
+## D22 – The app frame checks the login in the browser; the menu follows roles
+
+**Date:** 2026-12-16 · **Status:** decided
+
+- **Decision:**
+  - Signed-in pages live in `web/src/app/(app)/` and share one frame (`AppFrame`): it asks `get_session_info` who is logged in, sends guests to `/login`, and shows the menu the user's roles allow.
+  - Before that, `web/src/proxy.ts` (Next.js 16 Proxy) does a quick check of Frappe's `sid` cookie, so a logged-out visitor goes straight to `/login` without first loading the app.
+  - The menu is hidden by ERPNext role names (Sales User, Accounts User, ...). This is only for a clean menu: Frappe checks the real permissions on every API call.
+  - `get_session_info` also returns roles, company, currency and today's date (server time zone), so screens never use the browser's clock for posting dates.
+- **Why:**
+  - All data already goes browser → Caddy → Frappe with the HttpOnly cookie, and Frappe enforces permissions there, so the browser check loses nothing in security.
+  - The pages stay static and are prefetched, so moving between menu pages is instant.
+  - The cookie check in the proxy costs nothing (no call to Frappe) and avoids a flash of the app for logged-out visitors.
+- **Rejected:**
+  - **Reading the session on the Next.js server** (server components calling Frappe with the cookie): the Next.js server would need Frappe's internal address and to forward cookies, and with Cache Components every page would become request-time. We can add it later for a screen that needs server rendering.
+  - **Asking Frappe inside the proxy on every request:** one extra call per page; Next.js advises keeping the Proxy to quick checks.
 
