@@ -8,7 +8,7 @@ import { Button, ErrorAlert, Page } from "@/components/brand";
 import { useMappedDoc } from "@/lib/queries";
 
 import { PageSkeleton, useSession } from "../../../app-frame";
-import { newRowKey } from "../../_transaction/use-transaction-draft";
+import { newRowKey } from "../../../_transaction/use-transaction-draft";
 import { type SalesInvoiceDoc, SalesInvoiceForm } from "../sales-invoice-form";
 
 /** ERPNext's mappers: what is still to bill, each row linked to its source row. */

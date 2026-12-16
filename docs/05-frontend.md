@@ -27,8 +27,11 @@ web/
 │   │   │   │   ├── quotations/   list, new/, [name]/ and the quotation form (the document form pattern)
 │   │   │   │   ├── orders/       sales orders: list, new/ (?quotation=), [name]/, the order form
 │   │   │   │   ├── delivery/     pending deliveries + delivery notes: list, new/ (?order=), [name]/, the delivery form
-│   │   │   │   ├── invoices/     sales invoices: list, new/ (?order= or ?delivery=), [name]/, the invoice form and paper view
-│   │   │   │   └── _transaction/ shared by every sales document: list page, loader, draft hook, actions, items, summary, roles
+│   │   │   │   └── invoices/     sales invoices: list, new/ (?order= or ?delivery=), [name]/, the invoice form and paper view
+│   │   │   ├── buying/
+│   │   │   │   ├── suppliers/    Suppliers list (GSTIN, TDS, payable) + add dialog
+│   │   │   │   └── orders/       purchase orders: list, new/, [name]/, the order form
+│   │   │   ├── _transaction/     shared by every sales and buying document: list page, loader, draft hook, actions, items, summary, roles
 │   │   │   ├── payments/
 │   │   │   │   ├── receivables/  what customers owe + receive a payment (?invoice= from "Record payment")
 │   │   │   │   ├── [name]/       one payment: details, allocation, cancel
@@ -110,7 +113,7 @@ On top of these, `src/components/brand/tokens/` has ready class strings:
 | `motion` | `fast` (hover and focus colours, 150 ms), `base` (panels and dialogs, 200 ms) |
 | `controlSize` | `md` = 40 px (default), `sm` = 30 px, so buttons and inputs in one row line up |
 | `fieldState` | Shared input styles: `base`, `hover`, `invalid` (`aria-invalid`), `disabled` |
-| `layer` | Stacking order: sticky, sidebar, dropdown, overlay, modal, toast, tooltip |
+| `layer` | Stacking order: sticky, sidebar, overlay, modal, dropdown (above dialogs, for fields inside them), toast, tooltip |
 
 Also set globally: digits have equal width (`tabular-nums`) so amounts line up, thin lilac scrollbars, and no animations when the operating system asks for reduced motion.
 
@@ -339,12 +342,14 @@ Every error from Frappe becomes a `FrappeError` with `status`, `type` (Frappe's 
  Save as draft → frappe.client.save    Save and submit → save, then frappe.client.submit
 ```
 
+The shared parts are in `src/app/(app)/_transaction/`, used by selling and buying alike (they were under `sales/` until buying came; [D28](06-decisions.md#d28--one-set-of-document-parts-for-selling-and-buying)).
+
 - **`_transaction/use-transaction-draft.ts`**: holds the document being edited. `change(update, { party, recalculate })` updates it; `party: true` (customer changed) asks ERPNext for the customer's addresses, place of supply and tax template; `recalculate: false` is for fields that change no amount (valid till, terms). Each item row has a `__key` so React keeps the right inputs while rows come back from the server; it is removed before sending. The browser warns before leaving a page with unsaved changes.
-- **`_transaction/transaction-list.tsx`**: the whole list page from a few settings (DocType, path, tabs, columns): status tabs with counts, search over number and customer, sort, paging, empty states.
+- **`_transaction/transaction-list.tsx`**: the whole list page from a few settings (DocType, path, tabs, columns): status tabs with counts, search over number and customer (`partyNameField="supplier_name"` for buying), sort, paging, empty states.
 - **`_transaction/document-loader.tsx`**: loads one document for `[name]/`, with the skeleton and ERPNext's error (not found, no permission).
 - **`_transaction/document-actions.tsx`**: `useDocumentActions` (Save as draft, Save and submit, Cancel, with toasts and the move from `/new` to `/NAME`) and `useConfirm` (one confirm dialog per form).
-- **`_transaction/parts.tsx`**: `TransactionItems` (the items table: item search, qty with its unit, rate, amount from ERPNext, the item's GST rate), `TransactionSummary` (subtotal, each tax row, rounding, total, amount in words, and the action buttons; the rows come from `totalsRows(doc)`, which the invoice paper uses too), `PartyCard` (billing address, GSTIN, place of supply).
-- **`_transaction/roles.ts`**: which roles see which buttons, for doctypes where ERPNext's own permissions differ by role (`INVOICE_ROLES`, `INVOICE_CANCEL_ROLES`, `hasAnyRole(session, roles)`). It only keeps the screen tidy; Frappe still checks every call. `TransactionList canCreate={false}` hides "New …". See [D26](06-decisions.md#d26--invoice-buttons-follow-erpnexts-role-permissions-a-submitted-invoice-shows-as-paper).
+- **`_transaction/parts.tsx`**: `TransactionItems` (the items table: item search, qty with its unit, rate, amount from ERPNext, the item's GST rate), `TransactionSummary` (subtotal, each tax row, rounding, total, amount in words, and the action buttons; the rows come from `totalsRows(doc)`, which the invoice paper uses too), `PartyCard` (billing address, GSTIN, place of supply; `kind="supplier"` for buying documents). `TransactionItems itemFilters={PURCHASE_ITEMS}` offers purchase items instead of sales items.
+- **`_transaction/roles.ts`**: which roles see which buttons, for doctypes where ERPNext's own permissions differ by role (`INVOICE_ROLES`, `INVOICE_CANCEL_ROLES`, `SUPPLIER_CREATE_ROLES`, `PURCHASE_ROLES`, `RECEIPT_ROLES`, `BILL_ROLES`, `hasAnyRole(session, roles)`). It only keeps the screen tidy; Frappe still checks every call. `TransactionList canCreate={false}` hides "New …". See [D26](06-decisions.md#d26--invoice-buttons-follow-erpnexts-role-permissions-a-submitted-invoice-shows-as-paper).
 - **The browser checks** only that there is a customer and at least one item with a quantity. Everything else (prices, taxes, HSN codes, mandatory fields) is ERPNext's, shown with `ErrorAlert`.
 - **After submit** the form is read-only. A cancelled document shows a note; ERPNext's "Amend" comes later.
 - **POSTs when a page opens need the session first**: Frappe refuses a POST without the CSRF token, which arrives with the session. `DocumentLoader` waits for `useSession()`, and the `new/` pages pass `session ? source : null` to `useMappedDoc`. Without this, opening such a page directly (a link or a reload) fails with "Invalid Request".
@@ -378,6 +383,16 @@ Every error from Frappe becomes a `FrappeError` with `status`, `type` (Frappe's 
 - List: Lumen's columns (Invoice, Customer, Date, Due, Amount, Balance, Payment, E-invoice). Tabs: All, Draft, Unpaid (Unpaid, Partly Paid and their "Discounted" forms), Overdue, Paid, Cancelled.
 - **Record payment** (beside the balance) opens Receivables with this invoice allocated.
 - Not yet: Send on WhatsApp, Send reminder, Export, credit notes (returns), generating the e-invoice IRN and e-way bill (India Compliance's own buttons, later).
+
+### Buying: Suppliers and Purchase Orders
+
+**Suppliers** (`buying/suppliers/`, Lumen screen 20): name and group, GSTIN, TDS category (India Compliance's names without the PAN-type suffix: "Professional Fees"), **Payable** (the supplier's outstanding purchase bills, one grouped sum for the page: `useDocSumsBy("Purchase Invoice", "outstanding_amount", "supplier", …)`) and status. **Add supplier** is shown only to Purchase Master Manager, the one role ERPNext lets create suppliers: name, type, group, GSTIN (checked like India Compliance does), PAN (taken from the GSTIN, or typed; needed for TDS) and the TDS category. India Compliance chooses in-state or out-of-state GST from the GSTIN, so no address is needed to start.
+
+**Purchase Order** (`buying/orders/`, Lumen screen 22), the sales order pattern with the supplier:
+- Fields: supplier, order date, **Required by** (`schedule_date`, copied to every row like Desk), **Receive into** (optional warehouse, copied to every row), items from the Standard Buying price list, terms. `prepare` fills the supplier's GSTIN and address and the input GST template (CGST + SGST in Delhi, IGST from other states).
+- After submit: Ordered → Received → Billed with "Received 0% · Billed 0%", and Put on hold / Resume, Close / Re-open (ERPNext's `purchase_order.update_status`), Cancel order.
+- List: Order, Supplier, Expected, Value, Received · billed, Status. Tabs: All, Draft, To receive, To bill, Completed, Cancelled.
+- Purchase User and Purchase Manager create and submit orders; other roles read them.
 
 ### Payments: Receivables
 
@@ -473,5 +488,6 @@ The dev server (`npm run dev`) starts by itself in the `web` container. To see i
 - Selling, step 3: Delivery (pending deliveries, delivery notes from an order or blank, stock per row, partial delivery, cancel).
 - Selling, step 4: Sales Invoices (from an order, a delivery or blank, optional stock update, paper view, PDF, balance, compliance, cancel by Accounts Manager).
 - Payments, step 1: Receivables (totals, receive a payment against several invoices, record payment from an invoice, cancel a payment).
-- Next: buying (suppliers, purchase orders, goods receipt, purchase bills with TDS, payables).
+- Buying, step 1: Suppliers (GSTIN, TDS, payable, add) and Purchase Orders (supplier GST, required-by date, progress, hold, close, cancel).
+- Next: goods receipt, purchase bills with TDS, payables.
 - Screens are built the hybrid way: key screens hand-designed, the rest drawn from ERPNext's form definitions. See [D21](06-decisions.md#d21--screens-are-built-the-hybrid-way).

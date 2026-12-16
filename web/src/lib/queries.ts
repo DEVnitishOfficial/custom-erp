@@ -21,6 +21,7 @@ import {
   getDoc,
   getList,
   getSum,
+  getSumsBy,
   type ListParams,
   makeMappedDoc,
   saveDoc,
@@ -110,6 +111,15 @@ export function useDocSum(doctype: string, field: string, filters?: Filter[], en
   return useQuery({
     queryKey: [...docKeys.lists(doctype), "sum", field, filters] as const,
     queryFn: ({ signal }) => getSum(doctype, field, filters, signal),
+    enabled,
+  });
+}
+
+/** Totals of one field per value of another (e.g. payable per supplier). Refreshes with the DocType's lists. */
+export function useDocSumsBy(doctype: string, field: string, groupBy: string, filters?: Filter[], enabled = true) {
+  return useQuery({
+    queryKey: [...docKeys.lists(doctype), "sums", field, groupBy, filters] as const,
+    queryFn: ({ signal }) => getSumsBy(doctype, field, groupBy, filters, signal),
     enabled,
   });
 }

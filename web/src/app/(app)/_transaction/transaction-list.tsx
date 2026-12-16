@@ -24,9 +24,10 @@ import { useDocCounts, useDocList } from "@/lib/queries";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 
 /*
- * The list page of a sales document (quotations, orders, deliveries, invoices):
- * status tabs with counts, search over number and customer, sort, paging, and
- * a click on a row opens the document. ERPNext does the filtering and counting.
+ * The list page of a sales or buying document (quotations, orders, deliveries,
+ * invoices, purchase orders, receipts, bills): status tabs with counts, search over
+ * number and customer or supplier, sort, paging, and a click on a row opens the
+ * document. ERPNext does the filtering and counting.
  */
 
 export type ListTab = { value: string; label: string; filters: Filter[] };
@@ -45,6 +46,7 @@ export function TransactionList<R extends DocBase>({
   columns,
   above,
   canCreate = true,
+  partyNameField = "customer_name",
 }: {
   doctype: string;
   /** The list's URL; documents open at `${path}/NAME`, the new form at `${path}/new`. */
@@ -64,6 +66,8 @@ export function TransactionList<R extends DocBase>({
   above?: ReactNode;
   /** False hides "New …" (the user's roles can't create this DocType). */
   canCreate?: boolean;
+  /** The party's name field, searched with the number: "customer_name" or "supplier_name". */
+  partyNameField?: "customer_name" | "supplier_name";
 }) {
   const router = useRouter();
   const [tab, setTab] = useState(tabs[0].value);
@@ -76,7 +80,7 @@ export function TransactionList<R extends DocBase>({
   const orFilters: Filter[] | undefined = search
     ? [
         ["name", "like", `%${search}%`],
-        ["customer_name", "like", `%${search}%`],
+        [partyNameField, "like", `%${search}%`],
       ]
     : undefined;
   const active = tabs.find((t) => t.value === tab) ?? tabs[0];
@@ -125,7 +129,7 @@ export function TransactionList<R extends DocBase>({
         <FilterBar>
           <SearchInput
             aria-label={`Search ${plural}`}
-            placeholder="Number or customer"
+            placeholder={partyNameField === "supplier_name" ? "Number or supplier" : "Number or customer"}
             value={query}
             onValueChange={(v) => {
               setQuery(v);

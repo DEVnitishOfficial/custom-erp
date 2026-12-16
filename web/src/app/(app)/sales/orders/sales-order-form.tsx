@@ -29,10 +29,10 @@ import { formatDate } from "@/lib/format";
 import { useDocMethod } from "@/lib/queries";
 
 import { useSession } from "../../app-frame";
-import { useConfirm, useDocumentActions } from "../_transaction/document-actions";
-import { PartyCard, TransactionItems, TransactionSummary } from "../_transaction/parts";
-import { hasAnyRole, INVOICE_ROLES } from "../_transaction/roles";
-import { type TransactionDoc, type TransactionItem, useTransactionDraft } from "../_transaction/use-transaction-draft";
+import { useConfirm, useDocumentActions } from "../../_transaction/document-actions";
+import { PartyCard, TransactionItems, TransactionSummary } from "../../_transaction/parts";
+import { hasAnyRole, INVOICE_ROLES } from "../../_transaction/roles";
+import { type TransactionDoc, type TransactionItem, useTransactionDraft } from "../../_transaction/use-transaction-draft";
 
 /*
  * Sales Order (Lumen screen 14): new (empty, or made from a quotation), draft,

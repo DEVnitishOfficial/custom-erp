@@ -34,7 +34,7 @@ import { type DocBase, preparePayment, saveDoc, submitDoc } from "@/lib/frappe-d
 import { docKeys, useDocList } from "@/lib/queries";
 
 import { useSession } from "../../app-frame";
-import { useConfirm } from "../../sales/_transaction/document-actions";
+import { useConfirm } from "../../_transaction/document-actions";
 import type { PaymentSide } from "./sides";
 
 /*

@@ -24,9 +24,9 @@ import {
 } from "@/components/brand";
 import { formatDate } from "@/lib/format";
 
-import { useConfirm, useDocumentActions } from "../_transaction/document-actions";
-import { PartyCard, TransactionItems, TransactionSummary } from "../_transaction/parts";
-import { type TransactionDoc, useTransactionDraft } from "../_transaction/use-transaction-draft";
+import { useConfirm, useDocumentActions } from "../../_transaction/document-actions";
+import { PartyCard, TransactionItems, TransactionSummary } from "../../_transaction/parts";
+import { type TransactionDoc, useTransactionDraft } from "../../_transaction/use-transaction-draft";
 
 /*
  * Quotation: new, draft (editable), open (submitted) or cancelled (read-only).

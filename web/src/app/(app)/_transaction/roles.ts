@@ -10,6 +10,15 @@ export const INVOICE_ROLES = ["Accounts User", "Accounts Manager"];
 /** Sales Invoice: cancel. ERPNext gives it to Accounts Manager only, not Accounts User. */
 export const INVOICE_CANCEL_ROLES = ["Accounts Manager"];
 
+/** Supplier: only Purchase Master Manager creates suppliers; Purchase User only reads them. */
+export const SUPPLIER_CREATE_ROLES = ["Purchase Master Manager"];
+/** Purchase Order: create, submit, cancel. */
+export const PURCHASE_ROLES = ["Purchase User", "Purchase Manager"];
+/** Purchase Receipt (goods receipt): create, submit, cancel. Accounts User only reads it. */
+export const RECEIPT_ROLES = ["Purchase User", "Stock User", "Stock Manager"];
+/** Purchase Invoice (bill): create, submit and cancel are the accounts roles'; Purchase User only reads it. */
+export const BILL_ROLES = ["Accounts User", "Accounts Manager"];
+
 export function hasAnyRole(session: AppSession | null, roles: string[]): boolean {
   return !!session && session.roles.some((role) => roles.includes(role));
 }

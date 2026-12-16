@@ -8,7 +8,7 @@ import { Button, ErrorAlert, Page } from "@/components/brand";
 import type { DocBase } from "@/lib/frappe-docs";
 import { useDoc } from "@/lib/queries";
 
-import { PageSkeleton, useSession } from "../../app-frame";
+import { PageSkeleton, useSession } from "../app-frame";
 
 /**
  * Loads one document for its form page, with the skeleton while it (and the

@@ -6,7 +6,7 @@ import { Amount, type DataColumn, StatusPill, Text } from "@/components/brand";
 import type { DocBase } from "@/lib/frappe-docs";
 import { formatDate } from "@/lib/format";
 
-import { type ListTab, TransactionList } from "../_transaction/transaction-list";
+import { type ListTab, TransactionList } from "../../_transaction/transaction-list";
 
 /*
  * Sales → Orders (Lumen screen 14): delivery and billing at a glance. A draft,

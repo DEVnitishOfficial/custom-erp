@@ -319,3 +319,12 @@ None right now. "How screens are built" was decided on 2026-12-16: see [D21](#d2
 - **Rejected:**
   - **Building the Payment Entry in the browser** and only saving it: we would copy which accounts and fields a payment needs, and miss ERPNext's later changes.
   - **One payment per invoice** (only "Record payment" on the invoice): simpler, but one bank transfer for three invoices would become three payments, which doesn't match the bank statement.
+
+## D28 – One set of document parts for selling and buying
+
+**Date:** 2026-12-17 · **Status:** decided
+
+- **Decision:** the shared form and list parts (`use-transaction-draft`, `transaction-list`, `document-loader`, `document-actions`, `parts`, `roles`) moved from `src/app/(app)/sales/_transaction/` to `src/app/(app)/_transaction/`. Buying documents use them with small switches: `PartyCard kind="supplier"`, `TransactionItems itemFilters={PURCHASE_ITEMS}`, `TransactionList partyNameField="supplier_name"`. The backend's `prepare` takes the party type from the DocType.
+- **Why:** ERPNext's selling and buying documents share their controllers (items, taxes, totals, Draft → Submit → Cancel), so the screens can share theirs; one fix (like the NumberField one) then helps every document.
+- **Rejected:** a copy of the parts under `buying/`: two versions to keep in step, for a difference of a few field names.
+- **Also fixed with it:** search lists, selects and date pickers inside a dialog opened under the dialog (the `dropdown` layer was below `modal`). `dropdown` is now above `modal` in `tokens/interaction.ts`.

@@ -7,8 +7,8 @@ import type { DocBase } from "@/lib/frappe-docs";
 import { formatDate } from "@/lib/format";
 
 import { useSession } from "../../app-frame";
-import { hasAnyRole, INVOICE_ROLES } from "../_transaction/roles";
-import { type ListTab, TransactionList } from "../_transaction/transaction-list";
+import { hasAnyRole, INVOICE_ROLES } from "../../_transaction/roles";
+import { type ListTab, TransactionList } from "../../_transaction/transaction-list";
 
 /* Sales → Invoices (Lumen screen 16): billing, payment and e-invoice status. */
 
