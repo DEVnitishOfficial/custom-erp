@@ -196,3 +196,20 @@ When you make a new decision, add it here with the date, the reason, and the alt
 - **Rejected:**
   - **TanStack Table:** its current version (v9.3) is a new major release with a reworked API, and its strengths (sorting, filtering and grouping in the browser) are work ERPNext already does for us. We can adopt it later if we need column resizing, pinning or very long scrolling lists.
   - **Copying Desk's status colours:** they aren't consistent between DocTypes (Closed is green on a Sales Order, Draft is red on invoices).
+
+## D20 – One app shell; the menu is data, filtered by role
+
+**Date:** 2026-12-16 · **Status:** decided
+
+- **Decision:**
+  - Every signed-in screen uses one `AppShell` (Lumen's dark sidebar, top bar, page body). Single-task screens (log in, choose organisation, setup wizard) use `FocusShell`.
+  - The sidebar menu is a list of data (groups, items, sub-items), not markup in each screen. The app filters it by the user's ERPNext roles before showing it.
+  - Below 1024 px the sidebar becomes a drawer opened from the top bar.
+- **Why:**
+  - One frame means every screen gets navigation, breadcrumbs, the skip link and the mobile drawer for free, and they can't drift apart.
+  - A data menu is one place to change when modules are added, and hiding a module for a role is a filter, which matches how we hide ERPNext modules (roles, see 01-overview).
+  - Lumen's screens wrap the sidebar above the page on phones, which pushes the work off screen; a drawer keeps the page first.
+- **Rejected:**
+  - **ERPNext's Workspace sidebar as the source of the menu:** it follows Desk's module layout, not Lumen's (Sales with Quotations, Orders, Delivery, Invoices, Customers).
+  - **A collapsible icon-only sidebar on desktop:** Lumen doesn't have one; add it later if users ask.
+

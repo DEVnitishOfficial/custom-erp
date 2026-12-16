@@ -19,14 +19,15 @@ web/
 │   │   ├── globals.css           Lumen design tokens (every colour, size, corner, shadow)
 │   │   ├── page.tsx              "/": development check page (session status)
 │   │   ├── login/page.tsx        "/login": login form
-│   │   └── design-system/        "/design-system": preview of every token (development only)
+│   │   └── design-system/        "/design-system" (+ /shell, /setup): preview of the design system (development only)
 │   ├── components/
 │   │   └── brand/                our design system (see below)
 │   │       ├── index.ts          the only import path for screens
 │   │       ├── tokens/           typography, tones, focus, motion, sizes, layers
 │   │       ├── primitives/       Button, Input, Select, Dialog, Menu, Tabs, Toast, Calendar...
 │   │       ├── fields/           FormField, LinkField, DateField, CurrencyField, GstinField...
-│   │       └── data/             DataTable, StatusPill, StatusTabs, ItemsTable, TotalsPanel...
+│   │       ├── data/             DataTable, StatusPill, StatusTabs, ItemsTable, TotalsPanel...
+│   │       └── layout/           AppShell, Sidebar, TopBar, Page, PageHeader, Card, FocusShell...
 │   └── lib/
 │       ├── cn.ts                 joins Tailwind classes, knows our token names
 │       ├── format.ts             Indian numbers (₹1,23,456.00) and dates (dd-mm-yyyy)
@@ -43,7 +44,7 @@ web/
 
 Every screen is built from one set of tokens and components, so fonts, fields, hover, focus, popups and statuses look and behave the same everywhere. The idea follows the `brand/` folder of our juumeai frontend: Radix for behaviour (keyboard, focus, screen readers), `class-variance-authority` for variants, Tailwind for the look. The look is Lumen's.
 
-It is built in steps on the branch `feat/design-system`:
+It was built in five steps, one branch and pull request each:
 
 | Step | Layer | Contents | Status |
 | --- | --- | --- | --- |
@@ -51,7 +52,7 @@ It is built in steps on the branch `feat/design-system`:
 | 2 | `primitives/` | Button, Input, Select, Checkbox, Switch, Dialog, Sheet, Popover, DropdownMenu, Tooltip, Tabs, Toast, Skeleton, Badge | done |
 | 3 | `fields/` | FormField (label, hint, error), LinkField, DateField, CurrencyField, GSTINField | done |
 | 4 | `data/` | DataTable, StatusPill (ERPNext status → tone), StatusTabs, FilterBar, BulkActionBar, EmptyState, ItemsTable, TotalsPanel | done |
-| 5 | `layout/` | AppShell, Sidebar, TopBar, PageHeader, Breadcrumb, Card | next |
+| 5 | `layout/` | AppShell, Sidebar, TopBar, Breadcrumb, Page, PageHeader, Card, StatGrid, ProgressSteps, FocusShell | done |
 
 ### Rules
 
@@ -180,9 +181,48 @@ In `src/components/brand/data/`. Together they make Lumen's list page (status ta
 
 Lumen decides where it shows a status (an Unpaid invoice is neutral: it isn't late yet). Desk's own colours are not consistent (Closed is green on a Sales Order, Draft is red on invoices), so we don't copy them. An unknown status is neutral.
 
+### Layout
+
+In `src/components/brand/layout/`. These give every screen the same frame. Lumen has two kinds of frame: the **app shell** for signed-in work, and the **focus shell** for single tasks without the app menu (log in, choose organisation, setup wizard).
+
+```
+ App shell                                      Focus shell
+┌──────────┬────────────────────────────────┐   ┌──────────┬──────────────────────────┐
+│ Org ▾    │ ☰  Sales / Invoices   [Search] │   │ ■ name   │                          │
+│          ├────────────────────────────────┤   │          │   ┌──────────────────┐   │
+│ Home     │ Title  (status)      [Actions] │   │ ✓ Step 1 │   │ Step 2 of 6      │   │
+│ SALES    │ ┌──────┬──────┬──────┬──────┐  │   │ ● Step 2 │   │ Title            │   │
+│  Orders  │ │ Stat │ Stat │ Stat │ Stat │  │   │ ○ Step 3 │   │ fields           │   │
+│  Invoices│ └──────┴──────┴──────┴──────┘  │   │          │   ├──────────────────┤   │
+│ ...      │ ┌─ Card ───────────┐ ┌─ Card ┐ │   │          │   │ Back    Continue │   │
+│ User     │ └──────────────────┘ └───────┘ │   │ note     │   └──────────────────┘   │
+└──────────┴────────────────────────────────┘   └──────────┴──────────────────────────┘
+```
+
+| Component | Use it for | Notes |
+| --- | --- | --- |
+| `AppShell` | The frame of every signed-in screen | `sidebar`, `topbar`, children. On desktop (lg, 1024 px and up) the sidebar stays in place while the page scrolls. Below that it is hidden and opens as a drawer from the menu button; the drawer closes on Escape, on the backdrop and on any link. "Skip to content" is the first Tab stop |
+| `Sidebar` | The dark menu | The menu is data: `nav` = groups (`label`, `items`), items have `icon` (an element: `<House />`), `count`, `children`. The active link follows the URL; the longest matching link wins, so `/sales/quotations/SAL-QTN-0001` marks Quotations. Children show while their parent is active. **Filter `nav` by the user's roles** before passing it |
+| `SidebarOrgSwitcher`, `SidebarUser` | Top and bottom of the sidebar | The ERPNext Company and the signed-in user. With children they open a menu (switch company; profile, log out) |
+| `TopBar` | The white bar above the page | Breadcrumb on the left, search and buttons on the right, sticky. Includes the menu button on small screens |
+| `TopBarSearch` | "Search or jump to" | A button that opens the search (the command palette comes with the screens); Ctrl+K or ⌘K from anywhere; an icon on phones |
+| `Breadcrumb` | Where the page sits | `items` of `{ label, href? }`; the last is the current page. Phones show only the last |
+| `Page` | The page body | Centred, at most 1200 px (`max-w-page`), 20 px between blocks. `width="narrow"` (768 px) for settings |
+| `PageHeader` | Title row | The only h1, a description, `status` next to the title (a `StatusPill` on documents), `actions` on the right |
+| `PageSection` | A titled block not in one card | "All orders" above a list |
+| `PageColumns` | Main column plus side column | 2 : 1 on desktop, stacked below lg. `stickyAside` keeps totals in view beside a long form |
+| `Card`, `CardHeader`, `CardBody`, `CardFooter` | Most content | `CardBody flush` for edge-to-edge tables and lists; the footer is the grey band for buttons |
+| `CardList`, `CardListItem` | Rows in a card | Lumen's "Action required": title, meta line, an action or amount on the right |
+| `DescriptionList` | Label and value pairs on a document | Billed to · Invoice date · Due date |
+| `StatGrid`, `Stat` | Dashboard numbers | One box split by lines; `note` with a tone (danger "past due", warning "due this week"); `loading` |
+| `ProgressSteps` | A document's place in its flow | Quoted ✓ → Confirmed → Delivered → Invoiced → Paid. The screen works out `current` from ERPNext fields (`status`, `per_delivered`, `per_billed`) |
+| `FocusShell`, `ProductMark`, `WizardSteps`, `FocusPanel` | Log in, choose organisation, setup wizard | Dark panel with the steps (only done steps are links, so none is skipped), one centred card. `FocusPanel` with `onSubmit` is a form, so Enter submits. Below lg the panel shrinks to the product name |
+
+`Page`, `PageHeader`, `Card`, `StatGrid` and `ProgressSteps` have no browser code, so server components can use them. `AppShell`, `Sidebar` and `TopBar` are client components.
+
 ### The preview page
 
-Open **http://localhost:8080/design-system** to see every token, with its live value read from `globals.css`, and every component in all its states, with working popups and toasts, plus a sample quotation form with every field, Lumen's invoice list built from the data components, an items table with totals, and every ERPNext status. Log in first so the ERPNext searches return records. Press Tab to see the focus ring. The page exists only in development (`npm run dev`); a production build answers 404.
+Open **http://localhost:8080/design-system** to see every token, with its live value read from `globals.css`, and every component in all its states, with working popups and toasts, plus a sample quotation form with every field, Lumen's invoice list built from the data components, an items table with totals, every ERPNext status, and the layout pieces. Two full-page previews open from the Layout section: **/design-system/shell** (sidebar, top bar, a dashboard and a sales order; make the window narrow to see the drawer) and **/design-system/setup** (the setup wizard frame). Log in first so the ERPNext searches return records. Press Tab to see the focus ring. The page exists only in development (`npm run dev`); a production build answers 404.
 
 ## Calling Frappe
 
@@ -239,5 +279,6 @@ The dev server (`npm run dev`) starts by itself in the `web` container. To see i
 
 ## What comes next
 
-- The design system, step 5: layout (see above). Decision: [D17](06-decisions.md#d17--our-own-design-system-on-radix-and-tailwind).
+- The design system is complete (steps 1–5). Decisions: [D17](06-decisions.md#d17--our-own-design-system-on-radix-and-tailwind) to [D20](06-decisions.md#d20--one-app-shell-the-menu-is-data-filtered-by-role).
+- Next: the real app frame (an `(app)` route group with `AppShell`, the menu filtered by roles, the logged-in check), then the screens.
 - How the real screens are built (hand-built, generated from ERPNext's form definitions, or a mix) is still **open**. See [06 – Decisions](06-decisions.md#open-how-screens-are-built).

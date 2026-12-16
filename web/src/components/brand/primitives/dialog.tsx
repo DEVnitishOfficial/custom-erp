@@ -215,6 +215,7 @@ export {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  overlayClasses,
   Sheet,
   SheetClose,
   SheetContent,
