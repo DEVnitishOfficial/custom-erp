@@ -6,6 +6,7 @@ import { layer, tones, typography } from "@/components/brand";
 import type { Tone, TypographyVariant } from "@/components/brand";
 import { cn } from "@/lib/cn";
 
+import { DataDemo } from "./data-demo";
 import { FieldsDemo } from "./fields-demo";
 import { PrimitivesDemo } from "./primitives-demo";
 import { TokenValue } from "./token-value";
@@ -236,6 +237,17 @@ export default function DesignSystemPage() {
         <div className="rounded-card bg-surface p-6 shadow-card">
           <FieldsDemo />
         </div>
+      </section>
+
+      <section className="space-y-4">
+        <div className="space-y-0.5 px-1">
+          <h2 className={typography["page-title"]}>Data</h2>
+          <p className={typography["body-muted"]}>
+            Lists, statuses, items tables and totals. Sample data; in real screens ERPNext filters, sorts, pages and
+            calculates.
+          </p>
+        </div>
+        <DataDemo />
       </section>
 
       <Section title="Layers" note="Stacking order for anything that floats. Never write a raw z-index.">

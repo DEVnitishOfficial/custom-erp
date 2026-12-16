@@ -29,7 +29,7 @@ web/
 
 ## Design system
 
-Build screens only from `@/components/brand` (tokens; components such as `Button`, `Select`, `Dialog`, `DropdownMenu`, `Tabs`, `toast`; fields such as `FormField`, `LinkField`, `DateField`, `CurrencyField`, `GstinField`), and never write raw colours or pixel sizes. See every token at http://localhost:8080/design-system. Rules and token list: [docs/05-frontend.md](../docs/05-frontend.md#design-system-srccomponentsbrand).
+Build screens only from `@/components/brand` (tokens; components such as `Button`, `Select`, `Dialog`, `DropdownMenu`, `Tabs`, `toast`; fields such as `FormField`, `LinkField`, `DateField`, `CurrencyField`, `GstinField`; data such as `DataTable`, `StatusPill`, `ItemsTable`, `TotalsPanel`), and never write raw colours or pixel sizes. See every token at http://localhost:8080/design-system. Rules and token list: [docs/05-frontend.md](../docs/05-frontend.md#design-system-srccomponentsbrand).
 
 ## Calling Frappe
 

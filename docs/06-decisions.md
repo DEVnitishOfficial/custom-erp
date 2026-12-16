@@ -182,3 +182,17 @@ When you make a new decision, add it here with the date, the reason, and the alt
 - **Rejected:**
   - Native `<input type="date">`: it looks different in every browser and follows the computer's locale, not dd-mm-yyyy.
   - `frappe.client.get_list` for link search: it ignores the DocType's search fields and title field.
+
+## D19 – Our own table, sorted and paged by ERPNext; status colours by meaning
+
+**Date:** 2026-12-15 · **Status:** decided
+
+- **Decision:**
+  - `DataTable` is our own small component, not a table library. ERPNext does the sorting, filtering and paging (`frappe.client.get_list`); the table shows the state and reports changes.
+  - Every ERPNext and India Compliance status maps to one of five tones by meaning (done, partly done or waiting, late or failed, open work, not active), in one place: `web/src/components/brand/data/status-pill.tsx`.
+- **Why:**
+  - Lists can have thousands of rows, so the server must sort and page them anyway. What's left for the browser (headers, sort arrows, checkboxes, paging) is a small amount of code we fully own.
+  - One status map means "Overdue" looks the same on invoices, bills and dashboards.
+- **Rejected:**
+  - **TanStack Table:** its current version (v9.3) is a new major release with a reworked API, and its strengths (sorting, filtering and grouping in the browser) are work ERPNext already does for us. We can adopt it later if we need column resizing, pinning or very long scrolling lists.
+  - **Copying Desk's status colours:** they aren't consistent between DocTypes (Closed is green on a Sales Order, Draft is red on invoices).
