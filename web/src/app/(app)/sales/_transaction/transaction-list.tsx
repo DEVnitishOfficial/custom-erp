@@ -44,6 +44,7 @@ export function TransactionList<R extends DocBase>({
   tabs,
   columns,
   above,
+  canCreate = true,
 }: {
   doctype: string;
   /** The list's URL; documents open at `${path}/NAME`, the new form at `${path}/new`. */
@@ -61,6 +62,8 @@ export function TransactionList<R extends DocBase>({
   columns: DataColumn<R>[];
   /** Shown between the header and the tabs, e.g. the orders waiting for delivery. */
   above?: ReactNode;
+  /** False hides "New …" (the user's roles can't create this DocType). */
+  canCreate?: boolean;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState(tabs[0].value);
@@ -94,7 +97,7 @@ export function TransactionList<R extends DocBase>({
     orFilters,
   );
 
-  const newButton = (
+  const newButton = canCreate && (
     <Button asChild>
       <Link href={`${path}/new`}>
         <Plus /> {newLabel}
@@ -104,7 +107,7 @@ export function TransactionList<R extends DocBase>({
 
   return (
     <Page>
-      <PageHeader title={title} description={description} actions={newButton} />
+      <PageHeader title={title} description={description} actions={newButton || undefined} />
 
       {above}
 
@@ -172,7 +175,7 @@ export function TransactionList<R extends DocBase>({
                   }
                 />
               ) : (
-                <EmptyState icon={icon} title={`No ${plural} yet`} description={emptyText} action={newButton} />
+                <EmptyState icon={icon} title={`No ${plural} yet`} description={emptyText} action={newButton || undefined} />
               )
             }
           />

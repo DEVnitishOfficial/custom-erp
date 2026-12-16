@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Truck } from "lucide-react";
+import { ArrowLeft, ReceiptText, Truck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -28,8 +28,10 @@ import {
 import { formatDate } from "@/lib/format";
 import { useDocMethod } from "@/lib/queries";
 
+import { useSession } from "../../app-frame";
 import { useConfirm, useDocumentActions } from "../_transaction/document-actions";
 import { PartyCard, TransactionItems, TransactionSummary } from "../_transaction/parts";
+import { hasAnyRole, INVOICE_ROLES } from "../_transaction/roles";
 import { type TransactionDoc, type TransactionItem, useTransactionDraft } from "../_transaction/use-transaction-draft";
 
 /*
@@ -77,6 +79,7 @@ function progressSteps(doc: SalesOrderDoc, quoted: boolean) {
 }
 
 export function SalesOrderForm({ initial }: { initial: SalesOrderDoc }) {
+  const session = useSession();
   const editable = (initial.docstatus ?? 0) === 0;
   const { doc, change, reset, preparing, prepareError, dirty } = useTransactionDraft(initial, { editable });
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -138,6 +141,11 @@ export function SalesOrderForm({ initial }: { initial: SalesOrderDoc }) {
   const steps = progressSteps(doc, quotations.length > 0);
   // ERPNext delivers only submitted orders that still have goods to deliver (not on hold or closed).
   const canDeliver = doc.docstatus === 1 && (doc.status === "To Deliver and Bill" || doc.status === "To Deliver");
+  // Billing needs an accounts role; ERPNext bills what is not billed yet, delivered or not.
+  const canBill =
+    doc.docstatus === 1 &&
+    (doc.status === "To Deliver and Bill" || doc.status === "To Bill") &&
+    hasAnyRole(session, INVOICE_ROLES);
 
   const submittedActions =
     doc.status === "On Hold" ? (
@@ -210,6 +218,13 @@ export function SalesOrderForm({ initial }: { initial: SalesOrderDoc }) {
               <Button asChild>
                 <Link href={`/sales/delivery/new?order=${encodeURIComponent(doc.name)}`}>
                   <Truck /> Create delivery
+                </Link>
+              </Button>
+            )}
+            {canBill && (
+              <Button asChild variant={canDeliver ? "secondary" : "primary"}>
+                <Link href={`/sales/invoices/new?order=${encodeURIComponent(doc.name)}`}>
+                  <ReceiptText /> Create invoice
                 </Link>
               </Button>
             )}

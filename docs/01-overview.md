@@ -93,6 +93,7 @@ A Sales Order can also go straight to a Sales Invoice (`make_sales_invoice`, sal
 | Selling screens: Quotations (list, form, GST calculated by ERPNext) | Done |
 | Selling screens: Sales Orders (from a quotation, progress, hold, close) | Done |
 | Selling screens: Delivery (pending deliveries, delivery notes with stock per row) | Done |
-| Selling screens: Sales Invoice, Receivables | Next |
+| Selling screens: Sales Invoices (from an order or delivery, paper view, PDF, balance due) | Done |
+| Selling screens: Receivables, Payment Entry | Next |
 | Phase 1 screens: O2C, then P2P | Not started |
 | Deployment (cloud not chosen) | Not started |

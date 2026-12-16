@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ReceiptText } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -28,6 +28,7 @@ import { formatDate } from "@/lib/format";
 import { useSession } from "../../app-frame";
 import { useConfirm, useDocumentActions } from "../_transaction/document-actions";
 import { PartyCard, TransactionItems, TransactionSummary } from "../_transaction/parts";
+import { hasAnyRole, INVOICE_ROLES } from "../_transaction/roles";
 import { type TransactionDoc, type TransactionItem, useTransactionDraft } from "../_transaction/use-transaction-draft";
 
 /*
@@ -121,11 +122,22 @@ export function DeliveryNoteForm({ initial }: { initial: DeliveryNoteDoc }) {
         status={!isNew && doc.status ? <StatusPill status={doc.status} /> : undefined}
         description={description || "Goods leaving the warehouse for a customer."}
         actions={
-          <Button asChild variant="secondary">
-            <Link href="/sales/delivery">
-              <ArrowLeft /> Delivery
-            </Link>
-          </Button>
+          <>
+            <Button asChild variant="secondary">
+              <Link href="/sales/delivery">
+                <ArrowLeft /> Delivery
+              </Link>
+            </Button>
+            {doc.docstatus === 1 &&
+              (doc.status === "To Bill" || doc.status === "Partially Billed") &&
+              hasAnyRole(session, INVOICE_ROLES) && (
+                <Button asChild>
+                  <Link href={`/sales/invoices/new?delivery=${encodeURIComponent(doc.name)}`}>
+                    <ReceiptText /> Create invoice
+                  </Link>
+                </Button>
+              )}
+          </>
         }
       />
 
