@@ -147,3 +147,15 @@ export function deleteDoc(doctype: string, name: string): Promise<void> {
 export function makeMappedDoc<T extends DocBase>(method: string, sourceName: string): Promise<T> {
   return frappePost<T>("frappe.model.mapper.make_mapped_doc", { method, source_name: sourceName });
 }
+
+/**
+ * Fill and calculate a sales document without saving it, with ERPNext's own code
+ * (our backend: custom_erp_backend.api.transaction.prepare). Use it while the user
+ * edits a quotation, order, delivery note or invoice: rows with only item_code and qty
+ * get name, UOM, price and GST rate; totals and taxes are calculated.
+ * `partyChanged`: the customer changed, so addresses, place of supply and taxes are
+ * taken again from ERPNext.
+ */
+export function prepareDoc<T extends DocBase>(doc: Partial<T> & { doctype: string }, partyChanged = false): Promise<T> {
+  return frappePost<T>("custom_erp_backend.api.transaction.prepare", { doc, party_changed: partyChanged });
+}

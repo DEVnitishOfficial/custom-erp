@@ -257,3 +257,21 @@ None right now. "How screens are built" was decided on 2026-12-16: see [D21](#d2
   - **The REST routes `/api/resource/...`:** they work, but `frappe.client.save` creates or updates in one call and returns ERPNext's calculated values, and the method calls match what Desk uses.
   - **Field-level server errors:** Frappe's messages name fields by label ("Customer Name is mandatory"), not fieldname, so matching them to fields would be guesswork.
 
+## D24 – Sales forms are calculated by ERPNext on the server, without saving
+
+**Date:** 2026-12-16 · **Status:** decided
+
+**The problem:** in Desk, picking a customer or an item fills the price, the addresses, the place of supply, CGST + SGST or IGST, and the totals at once. That is about 7,000 lines of ERPNext JavaScript (`transaction.js`, `taxes_and_totals.js`, plus India Compliance's scripts), which only runs inside Desk. Our forms need the same answers while the user types, before anything is saved.
+
+- **Decision:**
+  - One backend API, `custom_erp_backend.api.transaction.prepare`: the form sends the whole document as it is; ERPNext's own Python fills and calculates it (`get_party_details` when the customer changes, then `set_missing_values`, `calculate_taxes_and_totals`, `set_total_in_words`) inside a savepoint that is always rolled back. Nothing is saved.
+  - The form calls it 400 ms after the user stops changing a customer, item, quantity or rate, and takes ERPNext's values. Saving and submitting still go through `frappe.client.save` and `submit`, so ERPNext validates everything again.
+  - Allowed only for Quotation, Sales Order, Delivery Note and Sales Invoice, with the user's create or write permission on that DocType.
+- **Why:**
+  - One source of truth: prices, GST and rounding are exactly what ERPNext and India Compliance will save, including client customizations and future ERPNext fixes, with no copied logic.
+  - One call per change, with the whole document, so the totals always match the rows (no half-updated state between several calls).
+  - Drafts are not saved on every keystroke, so no half-finished quotations fill the list and no document numbers are used up.
+- **Rejected:**
+  - **Copying ERPNext's JavaScript** into Next.js: thousands of lines to keep in step with every ERPNext and India Compliance update; GST would drift.
+  - **Calling `get_party_details` and `get_item_details` from the browser and adding up totals in the browser:** several calls per change, and the tax and rounding rules would still be ours.
+  - **Saving a draft on every change** and reading back ERPNext's values: creates documents the user never asked for, uses up numbers, and each save runs full validation that fails on half-filled forms.

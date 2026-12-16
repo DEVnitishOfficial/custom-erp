@@ -125,7 +125,7 @@ function PageColumns({
   className?: string;
 }) {
   return (
-    <div className={cn("grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]", className)}>
+    <div className={cn("grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]", className)}>
       <div className="flex min-w-0 flex-col gap-5">{children}</div>
       <aside
         className={cn(

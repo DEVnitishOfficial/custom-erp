@@ -163,7 +163,14 @@ From here on, everything is the same on Windows and macOS. Run these commands in
 
 5. **Run the ERPNext setup wizard once.** Open **http://localhost:8080/desk**, log in as `Administrator` with the password `admin`, and complete the wizard (for example: country **India**, currency **INR**, a test company name). India Compliance then creates the GST tax templates and TDS categories.
 
-6. **Check the frontend.** Open **http://localhost:8080**. It should say "Not logged in" or "Logged in as Administrator". Log in and log out once to see it work.
+6. **Add the sample data** (GST-registered test company, items, customers), in a second terminal inside the dev container:
+   ```bash
+   cd /workspace/development/frappe-bench
+   bench --site dev.localhost execute custom_erp_backend.dev.sample_data.create
+   ```
+   It works only in developer mode and skips what already exists, so it is safe to run again.
+
+7. **Check the frontend.** Open **http://localhost:8080**. Log in as `Administrator` and open **Sales → Quotations** to see it work.
 
 Setup is done. From now on, use the daily start below.
 

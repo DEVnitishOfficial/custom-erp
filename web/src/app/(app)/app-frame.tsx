@@ -2,7 +2,7 @@
 
 import { ExternalLink, LogOut } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useState } from "react";
+import { createContext, type ReactNode, Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   AppShell,
@@ -158,49 +158,68 @@ export function AppFrame({ children }: { children: ReactNode }) {
   );
 }
 
+/*
+ * The sidebar (active link) and the breadcrumb read the URL, so each sits in
+ * its own <Suspense>: on a route whose URL is known only at request time
+ * (/sales/quotations/[name]) the rest of the frame still prerenders.
+ */
 function SignedInShell({ session, children }: { session: AppSession | null; children: ReactNode }) {
-  const pathname = usePathname();
   const nav = useMemo(() => (session ? navForRoles(session.roles) : []), [session]);
   const doLogout = useLogout(session?.csrf_token);
 
   return (
     <AppShell
       sidebar={
-        <Sidebar
-          nav={nav}
-          header={
-            session ? (
-              <SidebarOrgSwitcher name={session.company ?? "No company"} subtitle={session.currency ?? undefined} />
-            ) : (
-              <Skeleton className="mb-2 h-12 bg-white/10" />
-            )
-          }
-          footer={
-            session && (
-              <SidebarUser name={session.full_name} role={session.user} src={session.user_image}>
-                {session.roles.includes("System Manager") && (
-                  <DropdownMenuItem asChild>
-                    {/* A plain link: Caddy sends /desk to Frappe, it never reaches Next.js. */}
-                    {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-                    <a href="/desk">
-                      <ExternalLink /> Open ERPNext Desk
-                    </a>
+        <Suspense fallback={<div className="h-full bg-sidebar" />}>
+          <Sidebar
+            nav={nav}
+            header={
+              session ? (
+                <SidebarOrgSwitcher name={session.company ?? "No company"} subtitle={session.currency ?? undefined} />
+              ) : (
+                <Skeleton className="mb-2 h-12 bg-white/10" />
+              )
+            }
+            footer={
+              session && (
+                <SidebarUser name={session.full_name} role={session.user} src={session.user_image}>
+                  {session.roles.includes("System Manager") && (
+                    <DropdownMenuItem asChild>
+                      {/* A plain link: Caddy sends /desk to Frappe, it never reaches Next.js. */}
+                      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                      <a href="/desk">
+                        <ExternalLink /> Open ERPNext Desk
+                      </a>
+                    </DropdownMenuItem>
+                  )}
+                  {session.roles.includes("System Manager") && <DropdownMenuSeparator />}
+                  <DropdownMenuItem tone="danger" onSelect={doLogout}>
+                    <LogOut /> Log out
                   </DropdownMenuItem>
-                )}
-                {session.roles.includes("System Manager") && <DropdownMenuSeparator />}
-                <DropdownMenuItem tone="danger" onSelect={doLogout}>
-                  <LogOut /> Log out
-                </DropdownMenuItem>
-              </SidebarUser>
-            )
+                </SidebarUser>
+              )
+            }
+          />
+
+        </Suspense>
+      }
+      topbar={
+        <TopBar
+          breadcrumb={
+            <Suspense fallback={null}>
+              <FrameBreadcrumb />
+            </Suspense>
           }
         />
       }
-      topbar={<TopBar breadcrumb={<Breadcrumb items={breadcrumbFor(pathname)} />} />}
     >
       <SessionContext value={session}>{children}</SessionContext>
     </AppShell>
   );
+}
+
+function FrameBreadcrumb() {
+  return <Breadcrumb items={breadcrumbFor(usePathname())} />;
 }
 
 /* ── Log out ────────────────────────────────────────────────────────────── */

@@ -90,6 +90,7 @@ A Sales Order can also go straight to a Sales Invoice (`make_sales_invoice`, sal
 | Design system (Lumen tokens, components, fields, tables, layout) | Done |
 | App frame: login, session, menu by role | Done |
 | Data layer for ERPNext documents, first screen (Customers) | Done |
-| Selling screens | Next |
+| Selling screens: Quotations (list, form, GST calculated by ERPNext) | Done |
+| Selling screens: Sales Order, Delivery Note, Sales Invoice | Next |
 | Phase 1 screens: O2C, then P2P | Not started |
 | Deployment (cloud not chosen) | Not started |
