@@ -74,11 +74,11 @@ The other fields feed the app frame: `roles` decide which menu entries show, `co
  5. return doc.as_dict(); roll back to the savepoint ← nothing is written
 ```
 
-Rates the user typed are kept (only empty rates take the price list rate). The real save still goes through `frappe.client.save`, where ERPNext validates and calculates again, so `prepare` can never let a wrong value in.
+Rates the user typed are kept (only empty rates take the price list rate). For documents whose rows have `actual_qty` (Delivery Note, Sales Invoice, Sales Order), `prepare` reads each row's stock in its warehouse again, because ERPNext fills it only once, when the item is picked; rows of items not kept in stock (services) get `null`. The real save still goes through `frappe.client.save`, where ERPNext validates and calculates again, so `prepare` can never let a wrong value in.
 
 ### Sample data for development
 
-`custom_erp_backend/dev/sample_data.py` makes the dev site ready for the selling screens: it registers the company for GST in Delhi (a test GSTIN and address, only if it has none), and adds 5 items with HSN/SAC codes, 18% GST and selling prices, plus 4 customers (Sharma Traders in Delhi for CGST + SGST, Kiran Retail in Maharashtra and Nova Systems in Karnataka for IGST, and an unregistered Walk-in Customer). The GSTINs are made up but have valid check digits. It runs only in developer mode and skips what exists:
+`custom_erp_backend/dev/sample_data.py` makes the dev site ready for the selling screens: it registers the company for GST in Delhi (a test GSTIN and address, only if it has none), and adds 5 items with HSN/SAC codes, 18% GST and selling prices, plus 4 customers (Sharma Traders in Delhi for CGST + SGST, Kiran Retail in Maharashtra and Nova Systems in Karnataka for IGST, and an unregistered Walk-in Customer). It also puts 50 of each stock item into the company's default warehouse (a submitted Material Receipt, at 60% of the selling price), only for items with no stock there, so deliveries can be submitted. The GSTINs are made up but have valid check digits. It runs only in developer mode and skips what exists:
 
 ```bash
 bench --site dev.localhost execute custom_erp_backend.dev.sample_data.create

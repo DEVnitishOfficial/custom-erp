@@ -82,7 +82,14 @@ export function toServer<D extends TransactionDoc>(doc: D): D {
   };
 }
 
-export function useTransactionDraft<D extends TransactionDoc>(initial: D, options: { editable: boolean }) {
+export function useTransactionDraft<D extends TransactionDoc>(
+  initial: D,
+  options: {
+    editable: boolean;
+    /** Ask ERPNext once when the form opens, e.g. for today's stock on a saved draft delivery. */
+    prepareOnLoad?: boolean;
+  },
+) {
   const [doc, setDoc] = useState<D>(() => withKeys(initial));
   const [preparing, setPreparing] = useState(false);
   const [prepareError, setPrepareError] = useState<unknown>(null);
@@ -159,6 +166,11 @@ export function useTransactionDraft<D extends TransactionDoc>(initial: D, option
   }, []);
 
   useEffect(() => () => clearTimeout(timer.current), []);
+
+  const prepareOnLoad = options.editable && options.prepareOnLoad;
+  useEffect(() => {
+    if (prepareOnLoad && latest.current.items.some((r) => r.item_code)) prepare();
+  }, [prepareOnLoad, prepare]);
 
   // Warn before leaving the page with unsaved changes.
   useEffect(() => {

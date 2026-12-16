@@ -8,11 +8,11 @@ import { Button, ErrorAlert, Page } from "@/components/brand";
 import type { DocBase } from "@/lib/frappe-docs";
 import { useDoc } from "@/lib/queries";
 
-import { PageSkeleton } from "../../app-frame";
+import { PageSkeleton, useSession } from "../../app-frame";
 
 /**
- * Loads one document for its form page, with the skeleton while it loads and
- * ERPNext's error (not found, no permission) with a way back.
+ * Loads one document for its form page, with the skeleton while it (and the
+ * session) loads, and ERPNext's error (not found, no permission) with a way back.
  *
  *   <DocumentLoader doctype="Sales Order" name={name} back={{ href: "/sales/orders", label: "Orders" }}>
  *     {(order) => <SalesOrderForm initial={order} />}
@@ -30,6 +30,8 @@ export function DocumentLoader<D extends DocBase>({
   children: (doc: D) => ReactNode;
 }) {
   const query = useDoc<D>(doctype, name);
+  // Forms may POST as soon as they open (prepareOnLoad); that needs the session's CSRF token.
+  const session = useSession();
 
   if (query.error) {
     return (
@@ -48,6 +50,6 @@ export function DocumentLoader<D extends DocBase>({
       </Page>
     );
   }
-  if (!query.data) return <PageSkeleton />;
+  if (!query.data || !session) return <PageSkeleton />;
   return children(query.data);
 }

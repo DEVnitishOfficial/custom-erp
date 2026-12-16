@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Truck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -34,7 +34,8 @@ import { type TransactionDoc, type TransactionItem, useTransactionDraft } from "
 
 /*
  * Sales Order (Lumen screen 14): new (empty, or made from a quotation), draft,
- * submitted (delivery and billing progress; hold, close, cancel) or cancelled.
+ * submitted (delivery and billing progress; create delivery, hold, close,
+ * cancel) or cancelled.
  * Same pattern as the quotation form; the shared parts are in ../_transaction.
  */
 
@@ -135,6 +136,8 @@ export function SalesOrderForm({ initial }: { initial: SalesOrderDoc }) {
     .filter(Boolean)
     .join(" · ");
   const steps = progressSteps(doc, quotations.length > 0);
+  // ERPNext delivers only submitted orders that still have goods to deliver (not on hold or closed).
+  const canDeliver = doc.docstatus === 1 && (doc.status === "To Deliver and Bill" || doc.status === "To Deliver");
 
   const submittedActions =
     doc.status === "On Hold" ? (
@@ -197,11 +200,20 @@ export function SalesOrderForm({ initial }: { initial: SalesOrderDoc }) {
         status={!isNew && doc.status ? <StatusPill status={doc.status} /> : undefined}
         description={description || "An order the customer confirmed. Submit it to deliver and bill it."}
         actions={
-          <Button asChild variant="secondary">
-            <Link href="/sales/orders">
-              <ArrowLeft /> Orders
-            </Link>
-          </Button>
+          <>
+            <Button asChild variant="secondary">
+              <Link href="/sales/orders">
+                <ArrowLeft /> Orders
+              </Link>
+            </Button>
+            {canDeliver && (
+              <Button asChild>
+                <Link href={`/sales/delivery/new?order=${encodeURIComponent(doc.name)}`}>
+                  <Truck /> Create delivery
+                </Link>
+              </Button>
+            )}
+          </>
         }
       />
 

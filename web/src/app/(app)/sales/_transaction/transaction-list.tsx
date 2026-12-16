@@ -43,6 +43,7 @@ export function TransactionList<R extends DocBase>({
   fields,
   tabs,
   columns,
+  above,
 }: {
   doctype: string;
   /** The list's URL; documents open at `${path}/NAME`, the new form at `${path}/new`. */
@@ -58,6 +59,8 @@ export function TransactionList<R extends DocBase>({
   fields: string[];
   tabs: ListTab[];
   columns: DataColumn<R>[];
+  /** Shown between the header and the tabs, e.g. the orders waiting for delivery. */
+  above?: ReactNode;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState(tabs[0].value);
@@ -102,6 +105,8 @@ export function TransactionList<R extends DocBase>({
   return (
     <Page>
       <PageHeader title={title} description={description} actions={newButton} />
+
+      {above}
 
       <div className="space-y-4">
         <StatusTabs
