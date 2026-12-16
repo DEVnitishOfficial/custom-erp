@@ -25,7 +25,8 @@ web/
 │   │       ├── index.ts          the only import path for screens
 │   │       ├── tokens/           typography, tones, focus, motion, sizes, layers
 │   │       ├── primitives/       Button, Input, Select, Dialog, Menu, Tabs, Toast, Calendar...
-│   │       └── fields/           FormField, LinkField, DateField, CurrencyField, GstinField...
+│   │       ├── fields/           FormField, LinkField, DateField, CurrencyField, GstinField...
+│   │       └── data/             DataTable, StatusPill, StatusTabs, ItemsTable, TotalsPanel...
 │   └── lib/
 │       ├── cn.ts                 joins Tailwind classes, knows our token names
 │       ├── format.ts             Indian numbers (₹1,23,456.00) and dates (dd-mm-yyyy)
@@ -49,8 +50,8 @@ It is built in steps on the branch `feat/design-system`:
 | 1 | `tokens/` | CSS tokens in `globals.css`, class maps, `cn()`, the `/design-system` preview page | done |
 | 2 | `primitives/` | Button, Input, Select, Checkbox, Switch, Dialog, Sheet, Popover, DropdownMenu, Tooltip, Tabs, Toast, Skeleton, Badge | done |
 | 3 | `fields/` | FormField (label, hint, error), LinkField, DateField, CurrencyField, GSTINField | done |
-| 4 | `data/` | DataTable, StatusPill (ERPNext status → tone), StatusTabs, FilterBar, BulkActionBar, EmptyState, ItemsTable, TotalsPanel | next |
-| 5 | `layout/` | AppShell, Sidebar, TopBar, PageHeader, Breadcrumb, Card | |
+| 4 | `data/` | DataTable, StatusPill (ERPNext status → tone), StatusTabs, FilterBar, BulkActionBar, EmptyState, ItemsTable, TotalsPanel | done |
+| 5 | `layout/` | AppShell, Sidebar, TopBar, PageHeader, Breadcrumb, Card | next |
 
 ### Rules
 
@@ -147,9 +148,41 @@ In `src/components/brand/fields/`. Every field is **controlled**: you give it `v
 - `format.ts`: `formatNumber`, `formatCurrency`, `formatDate` (input / short / long), `parseNumber`, `parseDateInput`, `roundTo`. The date format is fixed to dd-mm-yyyy (ERPNext's Indian default) for now; later it comes from the site's System Settings.
 - `gstin.ts`: `checkGstin()` returns the state, PAN and GST category, or the reason it is invalid. The rules (length, check digit, formats, state codes) are copied from India Compliance v16.12.0 (`gst_india/utils/__init__.py`, `validate_gstin_check_digit`; `gst_india/constants/__init__.py`). We tested it against India Compliance's own function on the dev bench with the GSTINs from the practice sessions.
 
+### Data components
+
+In `src/components/brand/data/`. Together they make Lumen's list page (status tabs, search, table, paging) and the items part of a document.
+
+| Component | Use it for | Notes |
+| --- | --- | --- |
+| `DataTable` | Every list | White card, light header, 52 px rows. Columns: `key`, `header`, `cell`, `align: "right"` for amounts, `sortable`, `hideOnMobile`. Checkbox selection (select-all on the page, with the "some selected" state), `onRowClick` (click, or Enter on a focused row), skeleton rows on first load, dimmed rows on reload, an error row, an `empty` slot and a `footer` row for totals |
+| `StatusPill` | Any ERPNext status | Picks the tone from the status (see below). `label` adds a prefix ("e-Invoice: Generated") |
+| `StatusTabs` | The tabs above a list | `tabs` with counts; the screen filters the list |
+| `SearchInput` | The list's search box | Clear button and Escape. Debounce in the screen before asking ERPNext |
+| `FilterBar` | The row above the table | Filters on the left, actions (Export) on the right |
+| `BulkActionBar` | Replaces the FilterBar while rows are selected | "3 selected", Clear, actions |
+| `Pagination` | Under a list | "1–20 of 135", Previous/Next, rows per page. ERPNext pages with `limit_start` / `limit_page_length`; the total comes from `frappe.client.get_count` |
+| `EmptyState` | No rows | Two cases: "no data yet" (with the create action) and "no matches" (with "Clear filters") |
+| `ItemsTable` | A document's child table (Items, Taxes) | Numbered rows, add and remove, each column renders its own field (LinkField, NumberField, CurrencyField). The new row's first field gets the focus |
+| `TotalsPanel` | Net total, taxes, grand total, in words | `emphasis` for the final line, `muted` for tax lines, `loading` while ERPNext recalculates |
+| `Amount` | Any money value | ₹1,23,456.00, digits aligned |
+
+**Sorting, filtering and paging are done by ERPNext**, not in the browser: the components show the state (`sort`, `page`, the active tab) and report changes, and the screen asks ERPNext again (`frappe.client.get_list` with `order_by`, `filters`, `limit_start`, `limit_page_length`). The demo on the preview page does it in the browser only because it has no server.
+
+**Status tones.** Every status in ERPNext v16 and India Compliance (taken from the `status` options of 15 DocTypes, plus `einvoice_status` and `e_waybill_status`) is mapped once, by meaning, in `data/status-pill.tsx`:
+
+| Tone | Meaning | Examples |
+| --- | --- | --- |
+| success | done | Paid, Completed, Ordered, Received, Delivered, Generated |
+| warning | partly done, or waiting | Partly Paid, Partially Ordered, Partly Billed, Pending, On Hold, Auto-Retry |
+| danger | late or failed | Overdue, Failed, Stopped |
+| brand | open work in the flow | Open, Submitted, To Deliver and Bill, To Bill, To Receive, Not Started, In Process |
+| neutral | not active | Draft, Unpaid, Cancelled, Closed, Lost, Expired, Return, Not Applicable |
+
+Lumen decides where it shows a status (an Unpaid invoice is neutral: it isn't late yet). Desk's own colours are not consistent (Closed is green on a Sales Order, Draft is red on invoices), so we don't copy them. An unknown status is neutral.
+
 ### The preview page
 
-Open **http://localhost:8080/design-system** to see every token, with its live value read from `globals.css`, and every component in all its states, with working popups and toasts, plus a sample quotation form with every field. Log in first so the ERPNext searches return records. Press Tab to see the focus ring. The page exists only in development (`npm run dev`); a production build answers 404.
+Open **http://localhost:8080/design-system** to see every token, with its live value read from `globals.css`, and every component in all its states, with working popups and toasts, plus a sample quotation form with every field, Lumen's invoice list built from the data components, an items table with totals, and every ERPNext status. Log in first so the ERPNext searches return records. Press Tab to see the focus ring. The page exists only in development (`npm run dev`); a production build answers 404.
 
 ## Calling Frappe
 
@@ -206,5 +239,5 @@ The dev server (`npm run dev`) starts by itself in the `web` container. To see i
 
 ## What comes next
 
-- The design system, steps 4 and 5 (see above). Decision: [D17](06-decisions.md#d17--our-own-design-system-on-radix-and-tailwind).
+- The design system, step 5: layout (see above). Decision: [D17](06-decisions.md#d17--our-own-design-system-on-radix-and-tailwind).
 - How the real screens are built (hand-built, generated from ERPNext's form definitions, or a mix) is still **open**. See [06 – Decisions](06-decisions.md#open-how-screens-are-built).

@@ -7,7 +7,7 @@
 //   tokens/      class maps on top of the CSS tokens in src/app/globals.css   step 1
 //   primitives/  Button, Input, Select, Dialog, Menu, Tabs, Toast...          step 2
 //   fields/      FormField, LinkField, DateField, CurrencyField, GSTIN...    step 3
-//   data/        DataTable, StatusPill, StatusTabs, ItemsTable...            step 4
+//   data/        DataTable, StatusPill, StatusTabs, ItemsTable, Totals...    step 4
 //   layout/      AppShell, Sidebar, PageHeader, Card...                      step 5
 //
 // Screens import from "@/components/brand" only, never from a file inside it,
@@ -96,3 +96,24 @@ export { FieldGrid, FormField, type FormFieldProps } from "./fields/form-field";
 export { GstinField, type GstinFieldProps } from "./fields/gstin-field";
 export { type LinkFilters, LinkField, type LinkFieldProps } from "./fields/link-field";
 export { CurrencyField, NumberField, type NumberFieldProps } from "./fields/number-field";
+
+/* Data */
+export {
+  type DataColumn,
+  DataTable,
+  DataTableFooterCell,
+  type DataTableProps,
+  type SortState,
+} from "./data/data-table";
+export { type ItemsCellContext, type ItemsColumn, ItemsTable, type ItemsTableProps } from "./data/items-table";
+export {
+  BulkActionBar,
+  EmptyState,
+  FilterBar,
+  Pagination,
+  SearchInput,
+  type StatusTab,
+  StatusTabs,
+} from "./data/list-parts";
+export { Amount, type TotalsRow, TotalsPanel } from "./data/money";
+export { STATUS_TONES, StatusPill, statusTone } from "./data/status-pill";
