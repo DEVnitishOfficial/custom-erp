@@ -29,6 +29,10 @@ web/
 │   │   │   │   ├── delivery/     pending deliveries + delivery notes: list, new/ (?order=), [name]/, the delivery form
 │   │   │   │   ├── invoices/     sales invoices: list, new/ (?order= or ?delivery=), [name]/, the invoice form and paper view
 │   │   │   │   └── _transaction/ shared by every sales document: list page, loader, draft hook, actions, items, summary, roles
+│   │   │   ├── payments/
+│   │   │   │   ├── receivables/  what customers owe + receive a payment (?invoice= from "Record payment")
+│   │   │   │   ├── [name]/       one payment: details, allocation, cancel
+│   │   │   │   └── _payment/     shared by Receivables and Payables: the payment form, the payments list, sides
 │   │   │   └── [...slug]/        placeholder for every menu page without a screen yet
 │   │   ├── login/page.tsx        "/login": login (Lumen screen 7)
 │   │   └── design-system/        "/design-system" (+ /shell, /setup): preview of the design system (development only)
@@ -267,6 +271,7 @@ Always use **relative URLs** (`/api/method/...`), never `http://localhost:8000`:
 | `useDocList(params)` | A list page | `rows`, `total` (for Pagination), `isLoading` (first load), `isFetching` (any load; old rows stay while the next page loads), `error`, `refetch`. Params: `doctype`, `fields`, `filters`, `orFilters` (search across fields), `orderBy`, `start`, `pageLength` |
 | `useDocCount(params)` | One count | |
 | `useDocCounts(doctype, filtersList, orFilters)` | Counts on status tabs | One count per filter set, in the same order |
+| `useDocSum(doctype, field, filters)` | A total, e.g. what customers owe | Reloads with the DocType's lists |
 | `useDoc(doctype, name)` | A document page | The whole document with child tables |
 | `useSaveDoc(doctype)` | Create or update | `save.mutate(doc, { onSuccess })`, `save.isPending`, `save.error`. Send the document as Frappe returned it, including `modified` |
 | `useSubmitDoc`, `useCancelDoc`, `useDeleteDoc` | Document actions | |
@@ -282,11 +287,13 @@ After any change, the returned document goes into the cache (its page shows it a
 | Function | Frappe API |
 | --- | --- |
 | `getList`, `getCount` | `frappe.client.get_list`, `frappe.client.get_count` (with `orFilters`, the count uses `get_list` with `{"COUNT": "*"}`: Frappe v16 rejects `count(name)` written as text) |
+| `getSum(doctype, field, filters)` | `frappe.client.get_list` with `{"SUM": field, "as": "total"}` |
 | `getDoc`, `getValue` | `frappe.client.get`, `frappe.client.get_value` |
 | `saveDoc` | `frappe.client.save`: creates when there is no name, updates otherwise |
 | `submitDoc`, `cancelDoc`, `deleteDoc` | `frappe.client.submit`, `cancel`, `delete` |
 | `makeMappedDoc(method, source)` | `frappe.model.mapper.make_mapped_doc`: the next document in a chain (Sales Order → Delivery Note), filled but not saved, like Desk's "Create" button |
-| `prepareDoc(doc, partyChanged)` | Our `custom_erp_backend.api.transaction.prepare`: fills and calculates a sales document without saving it (see "Sales document forms") |
+| `prepareDoc(doc, partyChanged)` | Our `custom_erp_backend.api.transaction.prepare`: fills and calculates a sales or buying document without saving it (see "Sales document forms") |
+| `preparePayment({ allocations, paidAmount, modeOfPayment, postingDate })` | Our `custom_erp_backend.api.payment.prepare_payment`: a Payment Entry for one party's invoices, built by ERPNext, not saved (see "Payments") |
 
 Filters are Frappe's: `[["status", "=", "Unpaid"], ["posting_date", ">=", "2026-12-01"]]` or `{ customer: "Nova Systems" }`.
 
@@ -369,7 +376,18 @@ Every error from Frappe becomes a `FrappeError` with `status`, `type` (Frappe's 
 - **Download PDF** opens Frappe's `download_pdf` for the "GST Tax Invoice" print format (India Compliance) in a new tab. It is a plain link: the browser sends the session cookie, and a GET needs no CSRF token.
 - Submitting posts the sale to the accounts and updates the order and delivery (Billed %). Cancelling (Accounts Manager) reverses it; ERPNext refuses to cancel an invoice with payments against it.
 - List: Lumen's columns (Invoice, Customer, Date, Due, Amount, Balance, Payment, E-invoice). Tabs: All, Draft, Unpaid (Unpaid, Partly Paid and their "Discounted" forms), Overdue, Paid, Cancelled.
-- Not yet: Record payment (comes with Payments), Send on WhatsApp, Send reminder, Export, credit notes (returns), generating the e-invoice IRN and e-way bill (India Compliance's own buttons, later).
+- **Record payment** (beside the balance) opens Receivables with this invoice allocated.
+- Not yet: Send on WhatsApp, Send reminder, Export, credit notes (returns), generating the e-invoice IRN and e-way bill (India Compliance's own buttons, later).
+
+### Payments: Receivables
+
+`src/app/(app)/payments/` (Lumen screen 18). Menu: Payments → Receivables, Payables (accounts roles; ERPNext gives Payment Entry to Accounts User and Accounts Manager). Decision: [D27](06-decisions.md#d27--payments-are-built-by-erpnext-from-the-invoices-they-settle).
+
+- **Totals** at the top: Outstanding (all submitted sales invoices' `outstanding_amount`), Overdue (the part past the due date), Unallocated (advances: `unallocated_amount` of submitted "Receive" payments). They use `useDocSum`, a `SUM` through `frappe.client.get_list`.
+- **Receive payment** (`_payment/payment-card.tsx`, shared with Payables): customer, amount, mode of payment, reference (UTR or cheque number; required for bank modes, as ERPNext requires it), payment date, and the customer's open invoices, oldest due first. Typing an amount allocates it to the oldest invoices first; each allocation can be changed by hand, and then the amount follows the allocations. More than the allocations stays unallocated, as an advance.
+- **Save payment**: `preparePayment` (our backend builds the Payment Entry with ERPNext's `get_payment_entry`), then `saveDoc` and `submitDoc`. The invoices' outstanding amounts and statuses (Paid, Partly Paid) are ERPNext's, refreshed after the save.
+- **"Record payment"** on a submitted invoice with a balance opens `/payments/receivables?invoice=NAME`: the customer is chosen and that invoice is allocated in full.
+- **Payments received**: the list of "Receive" payments; a click opens `/payments/NAME` with the details, the invoices it settled and **Cancel payment** (the invoices are open again).
 
 ### Low-level helpers
 
@@ -454,5 +472,6 @@ The dev server (`npm run dev`) starts by itself in the `web` container. To see i
 - Selling, step 2: Sales Orders (from a quotation or blank, delivery date and warehouse, progress, hold, close, cancel).
 - Selling, step 3: Delivery (pending deliveries, delivery notes from an order or blank, stock per row, partial delivery, cancel).
 - Selling, step 4: Sales Invoices (from an order, a delivery or blank, optional stock update, paper view, PDF, balance, compliance, cancel by Accounts Manager).
-- Next: Receivables and Payment Entry (Record payment).
+- Payments, step 1: Receivables (totals, receive a payment against several invoices, record payment from an invoice, cancel a payment).
+- Next: buying (suppliers, purchase orders, goods receipt, purchase bills with TDS, payables).
 - Screens are built the hybrid way: key screens hand-designed, the rest drawn from ERPNext's form definitions. See [D21](06-decisions.md#d21--screens-are-built-the-hybrid-way).

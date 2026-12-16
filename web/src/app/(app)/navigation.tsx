@@ -67,7 +67,15 @@ export const APP_NAV: NavGroup[] = [
         ],
       },
       { label: "Inventory", href: "/stock", icon: <Package />, roles: STOCK },
-      { label: "Payments", href: "/payments", icon: <CreditCard />, roles: ACCOUNTS },
+      {
+        label: "Payments",
+        href: "/payments",
+        icon: <CreditCard />,
+        children: [
+          { label: "Receivables", href: "/payments/receivables", roles: ACCOUNTS },
+          { label: "Payables", href: "/payments/payables", roles: ACCOUNTS },
+        ],
+      },
     ],
   },
   {

@@ -94,6 +94,7 @@ A Sales Order can also go straight to a Sales Invoice (`make_sales_invoice`, sal
 | Selling screens: Sales Orders (from a quotation, progress, hold, close) | Done |
 | Selling screens: Delivery (pending deliveries, delivery notes with stock per row) | Done |
 | Selling screens: Sales Invoices (from an order or delivery, paper view, PDF, balance due) | Done |
-| Selling screens: Receivables, Payment Entry | Next |
+| Payments: Receivables (receive against several invoices, record payment from an invoice) | Done |
+| Buying screens: suppliers, purchase orders, goods receipt, bills with TDS, payables | Next |
 | Phase 1 screens: O2C, then P2P | Not started |
 | Deployment (cloud not chosen) | Not started |
