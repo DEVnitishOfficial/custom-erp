@@ -24,7 +24,7 @@ When the app is installed on a site, Frappe first installs these two if they are
 custom_erp_backend/                 ← repo root (bench installs apps from here)
 ├── custom_erp_backend/             ← the Python package
 │   ├── api/                        APIs for the Next.js frontend (one file per area)
-│   │   └── session.py              who is logged in, CSRF token
+│   │   └── session.py              who is logged in: roles, company, today, CSRF token
 │   ├── hooks.py                    how the app plugs into Frappe (events, overrides, fixtures)
 │   ├── modules.txt                 the app's modules ("Custom Erp Backend")
 │   ├── patches.txt  patches/       data migration patches
@@ -49,9 +49,11 @@ custom_erp_backend/api/session.py → get_session_info()
 
 | Method | URL | Returns |
 | --- | --- | --- |
-| GET | `/api/method/custom_erp_backend.api.session.get_session_info` | Logged out: `{"user": "Guest"}`. Logged in: `user`, `full_name`, `csrf_token`. |
+| GET | `/api/method/custom_erp_backend.api.session.get_session_info` | Logged out: `{"user": "Guest"}`. Logged in: `user`, `full_name`, `user_image`, `user_type`, `roles`, `company`, `currency`, `companies`, `today`, `setup_complete`, `csrf_token`. |
 
 **Why `get_session_info` exists:** for a logged-in user, Frappe accepts POST, PUT and DELETE only with the session's CSRF token in the header `X-Frappe-CSRF-Token` (checked in `frappe/auth.py`, `validate_csrf_token`). Desk gets the token from its own page HTML. Our Next.js frontend has no such page, so it asks this API. The token comes from Frappe's own `frappe.sessions.get_csrf_token()`.
+
+The other fields feed the app frame: `roles` decide which menu entries show, `company` and `currency` are the defaults for new documents, and `today` is the server's date (system time zone), so the browser clock never decides a posting date. `user_type` is "System User" for staff; portal accounts ("Website User") get a "can't use the app" page.
 
 ### We do not wrap standard ERPNext data
 

@@ -86,6 +86,9 @@ A Sales Order can also go straight to a Sales Invoice (`make_sales_invoice`, sal
 | Bench and dev site `dev.localhost` (Frappe, ERPNext, India Compliance) | Done |
 | Our backend app `custom_erp_backend` | Done |
 | Next.js frontend skeleton, local proxy, login end to end | Done |
-| **Decide how screens are built** | **Open** (see [06 – Decisions](06-decisions.md)) |
+| Decide how screens are built | Done: hybrid ([D21](06-decisions.md#d21--screens-are-built-the-hybrid-way)) |
+| Design system (Lumen tokens, components, fields, tables, layout) | Done |
+| App frame: login, session, menu by role | Done |
+| Data layer for ERPNext documents | Next |
 | Phase 1 screens: O2C, then P2P | Not started |
 | Deployment (cloud not chosen) | Not started |

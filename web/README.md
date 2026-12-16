@@ -12,9 +12,10 @@ web/
 │   ├── app/
 │   │   ├── layout.tsx       page frame, Inter font
 │   │   ├── globals.css      Lumen design tokens (every colour, size, corner, shadow)
-│   │   ├── page.tsx         "/": development check page (session status)
-│   │   ├── login/page.tsx   "/login": login form
-│   │   └── design-system/   "/design-system": preview of every token (development only)
+│   │   ├── (app)/           every signed-in page, in the app frame (sidebar, top bar, menu by role)
+│   │   ├── login/page.tsx   "/login": login
+│   │   └── design-system/   "/design-system": preview of the design system (development only)
+│   ├── proxy.ts             sends logged-out visitors to /login
 │   ├── components/
 │   │   └── brand/           our design system: import from "@/components/brand"
 │   └── lib/
@@ -37,6 +38,7 @@ Use the helpers in `src/lib/frappe.ts`. Always call relative URLs such as `/api/
 
 - **Reading data:** `frappeGet("method.path", params)`
 - **Changing data:** `frappePost("method.path", data, csrfToken)`. Logged-in users must send the CSRF token, which `getSessionInfo()` returns.
+- **Inside app pages:** `useSession()` from `src/app/(app)/app-frame.tsx` gives the user, roles, company, today's date (server) and the CSRF token.
 
 ## Commands
 

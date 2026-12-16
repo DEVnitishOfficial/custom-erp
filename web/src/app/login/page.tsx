@@ -1,14 +1,16 @@
 "use client";
 
-// Login page. Posts the user name and password to Frappe (/api/method/login).
-// Frappe answers with the sid session cookie, which the browser then sends with every
-// request to this address.
+// Login page (Lumen screen 7). Posts the user name and password to Frappe
+// (/api/method/login). Frappe answers with the sid session cookie, which the
+// browser then sends with every request to this address.
 
-import { useState, type FormEvent } from "react";
+import { type FormEvent, useState } from "react";
+
+import { Button, FocusPanel, FocusShell, FormField, Input, ProductMark } from "@/components/brand";
 import { FrappeError, login } from "@/lib/frappe";
 
-// Where to go after login. Frappe Desk sends logged-out users to /login?redirect-to=/desk.
-// Only same-site paths are allowed.
+// Where to go after login. Our proxy and Frappe Desk both send logged-out users
+// to /login?redirect-to=<page>. Only same-site paths are allowed.
 function redirectTarget(): string {
   const target = new URLSearchParams(window.location.search).get("redirect-to");
   return target && target.startsWith("/") && !target.startsWith("//") ? target : "/";
@@ -17,67 +19,65 @@ function redirectTarget(): string {
 export default function LoginPage() {
   const [usr, setUsr] = useState("");
   const [pwd, setPwd] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ usr?: string; pwd?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const missing = {
+      usr: usr.trim() ? undefined : "Enter your email or user name.",
+      pwd: pwd ? undefined : "Enter your password.",
+    };
+    if (missing.usr || missing.pwd) {
+      setErrors(missing);
+      return;
+    }
+
     setBusy(true);
-    setError(null);
+    setErrors({});
     try {
-      await login(usr, pwd);
+      await login(usr.trim(), pwd);
       // A full page load, because the target may be a Frappe page such as /desk.
       window.location.assign(redirectTarget());
     } catch (err) {
-      setError(err instanceof FrappeError ? err.message : "Cannot reach Frappe");
+      setErrors({ form: err instanceof FrappeError ? err.message : "Cannot reach the server." });
       setBusy(false);
     }
   }
 
   return (
-    <main className="flex flex-1 items-center justify-center p-6">
-      <form
+    <FocusShell brand={<ProductMark name="custom-erp" />} note="Use your ERPNext account.">
+      <FocusPanel
+        eyebrow="Account access"
+        title="Welcome back"
+        description="Log in with your work email."
         onSubmit={handleSubmit}
-        className="w-full max-w-sm rounded-card border border-line bg-surface p-8 shadow-sm"
+        footer={
+          <>
+            <span />
+            <Button type="submit" loading={busy}>
+              Log in
+            </Button>
+          </>
+        }
       >
-        <h1 className="text-xl font-semibold text-ink-strong">Log in</h1>
-        <p className="mt-1 text-sm text-subtle">Use your ERPNext account.</p>
-
-        <label className="mt-6 block text-sm font-medium text-muted" htmlFor="usr">
-          Email or user name
-        </label>
-        <input
-          id="usr"
-          autoComplete="username"
-          required
-          value={usr}
-          onChange={(e) => setUsr(e.target.value)}
-          className="mt-1 w-full rounded-input border border-line px-3 py-2 text-sm outline-none focus:border-brand"
-        />
-
-        <label className="mt-4 block text-sm font-medium text-muted" htmlFor="pwd">
-          Password
-        </label>
-        <input
-          id="pwd"
-          type="password"
-          autoComplete="current-password"
-          required
-          value={pwd}
-          onChange={(e) => setPwd(e.target.value)}
-          className="mt-1 w-full rounded-input border border-line px-3 py-2 text-sm outline-none focus:border-brand"
-        />
-
-        {error && <p className="mt-4 text-sm text-brand-dark">{error}</p>}
-
-        <button
-          type="submit"
-          disabled={busy}
-          className="mt-6 w-full rounded-pill bg-brand px-5 py-2 text-sm font-medium text-white hover:bg-brand-dark disabled:opacity-60"
-        >
-          {busy ? "Logging in…" : "Log in"}
-        </button>
-      </form>
-    </main>
+        {errors.form && (
+          <p role="alert" className="rounded-input border border-danger-line bg-danger-bg px-3 py-2 text-body text-danger">
+            {errors.form}
+          </p>
+        )}
+        <FormField label="Email or user name" required error={errors.usr}>
+          <Input autoComplete="username" autoFocus value={usr} onChange={(e) => setUsr(e.currentTarget.value)} />
+        </FormField>
+        <FormField label="Password" required error={errors.pwd}>
+          <Input
+            type="password"
+            autoComplete="current-password"
+            value={pwd}
+            onChange={(e) => setPwd(e.currentTarget.value)}
+          />
+        </FormField>
+      </FocusPanel>
+    </FocusShell>
   );
 }
