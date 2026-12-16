@@ -240,3 +240,20 @@ None right now. "How screens are built" was decided on 2026-12-16: see [D21](#d2
   - **Reading the session on the Next.js server** (server components calling Frappe with the cookie): the Next.js server would need Frappe's internal address and to forward cookies, and with Cache Components every page would become request-time. We can add it later for a screen that needs server rendering.
   - **Asking Frappe inside the proxy on every request:** one extra call per page; Next.js advises keeping the Proxy to quick checks.
 
+## D23 – Data layer: Frappe's own APIs, with TanStack Query
+
+**Date:** 2026-12-16 · **Status:** decided
+
+- **Decision:**
+  - Screens read and change ERPNext documents only through Frappe's whitelisted APIs (`frappe.client.get_list`, `get_count`, `get`, `save`, `submit`, `cancel`, `delete`, `frappe.model.mapper.make_mapped_doc`), wrapped once in `web/src/lib/frappe-docs.ts`.
+  - React screens use hooks from `web/src/lib/queries.ts`, built on **TanStack Query 5.108.7** (pinned): caching, loading states, cancelling old requests, refreshing lists after a save.
+  - Errors from Frappe are shown in Frappe's own words (`ErrorAlert`). The browser checks only what the user can fix on the spot (required name, GSTIN); ERPNext and India Compliance do the real validation.
+- **Why:**
+  - Frappe's APIs already check permissions and run every ERPNext and India Compliance validation, exactly as Desk does; wrapping them in our own backend code would duplicate that.
+  - TanStack Query v5 is a stable, widely used version. Writing our own cache (deduping, refetching after changes, keeping old rows while a page loads, cancelling stale searches) would be more code than the screens themselves.
+- **Rejected:**
+  - **Our own fetch hooks:** we'd rebuild caching and refreshing badly.
+  - **SWR:** smaller, but has no built-in mutations, which every document form needs.
+  - **The REST routes `/api/resource/...`:** they work, but `frappe.client.save` creates or updates in one call and returns ERPNext's calculated values, and the method calls match what Desk uses.
+  - **Field-level server errors:** Frappe's messages name fields by label ("Customer Name is mandatory"), not fieldname, so matching them to fields would be guesswork.
+

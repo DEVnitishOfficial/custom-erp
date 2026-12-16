@@ -1,0 +1,149 @@
+// Reading and changing ERPNext documents, through Frappe's own whitelisted APIs
+// (frappe/client.py and frappe/model/mapper.py). They check permissions and run
+// ERPNext's validations, exactly as Desk does; we never write our own wrappers for
+// standard documents (see docs/04-backend-app.md).
+//
+// In React screens, use the hooks in queries.ts: they add caching, loading
+// states and refreshing after changes on top of these functions.
+
+import { frappeGet, frappePost } from "./frappe";
+
+/* ── Types ──────────────────────────────────────────────────────────────── */
+
+/** Every ERPNext document has these. */
+export type DocBase = {
+  name: string;
+  doctype?: string;
+  /** 0 Draft, 1 Submitted, 2 Cancelled. */
+  docstatus?: 0 | 1 | 2;
+  /** Last change, "YYYY-MM-DD HH:mm:ss.SSSSSS". Frappe rejects a save of an older copy. */
+  modified?: string;
+  owner?: string;
+  creation?: string;
+};
+
+/** One filter: [field, operator, value], e.g. ["status", "=", "Unpaid"], ["customer_name", "like", "%sharma%"]. */
+export type Filter = [string, FilterOperator, unknown];
+export type FilterOperator =
+  | "="
+  | "!="
+  | ">"
+  | "<"
+  | ">="
+  | "<="
+  | "like"
+  | "not like"
+  | "in"
+  | "not in"
+  | "is"
+  | "between"
+  | "descendants of (inclusive)";
+
+/** Filters as Frappe takes them: a list of [field, operator, value], or { field: value }. */
+export type Filters = Filter[] | Record<string, unknown>;
+
+export type ListParams = {
+  doctype: string;
+  /** Fields to return, e.g. ["name", "customer_name", "status"]. Default: name only. */
+  fields?: string[];
+  filters?: Filters;
+  /** Any of these must match (e.g. search in several fields). */
+  orFilters?: Filters;
+  /** "modified desc", "posting_date asc". */
+  orderBy?: string;
+  /** First row to return, counted from 0. */
+  start?: number;
+  /** Rows per page. 0 returns everything; avoid that on big lists. */
+  pageLength?: number;
+};
+
+/* ── Reading ────────────────────────────────────────────────────────────── */
+
+/** Rows of a list: frappe.client.get_list (applies the user's permissions). */
+export function getList<T extends object = DocBase>(params: ListParams, signal?: AbortSignal): Promise<T[]> {
+  return frappeGet<T[]>(
+    "frappe.client.get_list",
+    {
+      doctype: params.doctype,
+      fields: params.fields ?? ["name"],
+      filters: params.filters,
+      or_filters: params.orFilters,
+      order_by: params.orderBy,
+      limit_start: params.start ?? 0,
+      limit_page_length: params.pageLength ?? 20,
+    },
+    { signal },
+  );
+}
+
+/** How many rows match: frappe.client.get_count. For "1–20 of 135". */
+export function getCount(
+  doctype: string,
+  filters?: Filters,
+  orFilters?: Filters,
+  signal?: AbortSignal,
+): Promise<number> {
+  // get_count has no or_filters; with orFilters we count through get_list instead.
+  // Frappe v16 takes SQL functions only in dict form: {"COUNT": "*", "as": "count"}.
+  if (orFilters) {
+    return frappeGet<{ count: number }[]>(
+      "frappe.client.get_list",
+      { doctype, fields: [{ COUNT: "*", as: "count" }], filters, or_filters: orFilters, limit_page_length: 1 },
+      { signal },
+    ).then((rows) => rows[0]?.count ?? 0);
+  }
+  return frappeGet<number>("frappe.client.get_count", { doctype, filters }, { signal });
+}
+
+/** One whole document with its child tables: frappe.client.get. */
+export function getDoc<T extends DocBase = DocBase>(doctype: string, name: string, signal?: AbortSignal): Promise<T> {
+  return frappeGet<T>("frappe.client.get", { doctype, name }, { signal });
+}
+
+/** A few fields of one document: frappe.client.get_value. */
+export function getValue<T extends object>(
+  doctype: string,
+  fields: string[],
+  filters: Filters | string,
+  signal?: AbortSignal,
+): Promise<T> {
+  return frappeGet<T>("frappe.client.get_value", { doctype, fieldname: fields, filters }, { signal });
+}
+
+/* ── Changing ───────────────────────────────────────────────────────────── */
+
+/**
+ * Save a document: creates it when it has no name yet, updates it otherwise
+ * (frappe.client.save). Send the whole document as Frappe returned it,
+ * including `modified`: Frappe refuses to save over a newer version
+ * (TimestampMismatchError, "Document has been modified after you have opened it").
+ * Returns the saved document, with ERPNext's calculated values (totals, taxes, status).
+ */
+export function saveDoc<T extends DocBase>(doc: Partial<T> & { doctype: string }): Promise<T> {
+  return frappePost<T>("frappe.client.save", { doc });
+}
+
+/** Submit a saved draft (frappe.client.submit). Returns the submitted document. */
+export function submitDoc<T extends DocBase>(doc: T & { doctype: string }): Promise<T> {
+  return frappePost<T>("frappe.client.submit", { doc });
+}
+
+/** Cancel a submitted document (frappe.client.cancel). Returns the cancelled document. */
+export function cancelDoc<T extends DocBase>(doctype: string, name: string): Promise<T> {
+  return frappePost<T>("frappe.client.cancel", { doctype, name });
+}
+
+/** Delete a draft or cancelled document (frappe.client.delete). */
+export function deleteDoc(doctype: string, name: string): Promise<void> {
+  return frappePost<void>("frappe.client.delete", { doctype, name });
+}
+
+/**
+ * The next document in a chain, filled from the source, not saved yet:
+ *   makeMappedDoc("erpnext.selling.doctype.sales_order.sales_order.make_delivery_note", "SAL-ORD-2026-00014")
+ * Uses frappe.model.mapper.make_mapped_doc, as Desk's "Create" button does.
+ * Show the result in the form, then saveDoc() it.
+ */
+export function makeMappedDoc<T extends DocBase>(method: string, sourceName: string): Promise<T> {
+  return frappePost<T>("frappe.model.mapper.make_mapped_doc", { method, source_name: sourceName });
+}

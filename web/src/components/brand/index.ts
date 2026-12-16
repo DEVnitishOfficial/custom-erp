@@ -20,6 +20,7 @@ export { type Tone, tones } from "./tokens/tones";
 export { type TypographyVariant, typography } from "./tokens/typography";
 
 /* Primitives */
+export { Alert, ErrorAlert } from "./primitives/alert";
 export { Avatar } from "./primitives/avatar";
 export { Badge } from "./primitives/badge";
 export { Button, type ButtonProps, buttonVariants } from "./primitives/button";

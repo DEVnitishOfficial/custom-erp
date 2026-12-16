@@ -89,6 +89,7 @@ A Sales Order can also go straight to a Sales Invoice (`make_sales_invoice`, sal
 | Decide how screens are built | Done: hybrid ([D21](06-decisions.md#d21--screens-are-built-the-hybrid-way)) |
 | Design system (Lumen tokens, components, fields, tables, layout) | Done |
 | App frame: login, session, menu by role | Done |
-| Data layer for ERPNext documents | Next |
+| Data layer for ERPNext documents, first screen (Customers) | Done |
+| Selling screens | Next |
 | Phase 1 screens: O2C, then P2P | Not started |
 | Deployment (cloud not chosen) | Not started |

@@ -38,7 +38,10 @@ web/
 │       ├── cn.ts                 joins Tailwind classes, knows our token names
 │       ├── format.ts             Indian numbers (₹1,23,456.00) and dates (dd-mm-yyyy)
 │       ├── gstin.ts              GSTIN check, same rules as India Compliance
-│       └── frappe.ts             helper for calling Frappe
+│       ├── frappe.ts             low-level calls to Frappe: errors, CSRF token, session, login
+│       ├── frappe-docs.ts        ERPNext documents: getList, getCount, getDoc, saveDoc, submitDoc...
+│       ├── queries.ts            React hooks: useDocList, useDoc, useSaveDoc... (TanStack Query)
+│       └── use-debounced-value.ts  wait for the user to stop typing before searching
 ├── public/                       static files
 ├── next.config.ts
 ├── eslint.config.mjs
@@ -116,6 +119,7 @@ The basic building blocks, in `src/components/brand/primitives/`. Behaviour (key
 | `Badge` | Small labels, statuses | Pick a `tone`; `dot` for statuses |
 | `Avatar` | People (round), organisations (square) | Initials when there is no picture |
 | `Skeleton`, `Spinner` | Loading | Prefer Skeleton for tables and cards, so the page doesn't jump |
+| `Alert`, `ErrorAlert` | Messages inside the page | `Alert` with a `tone`, `title` and `action`. `ErrorAlert error={...}` shows Frappe's own messages after a failed save or load, and nothing when there is no error |
 | `Separator` | A line between groups | |
 | `Dialog` | A task on top of the page ("Generate e-Way Bill") | Sizes `sm`/`md`/`lg`; parts: Header, Title, Description, Body (scrolls), Footer |
 | `AlertDialog` | A question that must be answered ("Cancel this invoice?") | Doesn't close on an outside click; `AlertDialogAction tone="danger"` |
@@ -230,19 +234,81 @@ In `src/components/brand/layout/`. These give every screen the same frame. Lumen
 
 Open **http://localhost:8080/design-system** to see every token, with its live value read from `globals.css`, and every component in all its states, with working popups and toasts, plus a sample quotation form with every field, Lumen's invoice list built from the data components, an items table with totals, every ERPNext status, and the layout pieces. Two full-page previews open from the Layout section: **/design-system/shell** (sidebar, top bar, a dashboard and a sales order; make the window narrow to see the drawer) and **/design-system/setup** (the setup wizard frame). Log in first so the ERPNext searches return records. Press Tab to see the focus ring. The page exists only in development (`npm run dev`); a production build answers 404.
 
-## Calling Frappe
+## Calling Frappe: the data layer
 
-Always use the helpers in `src/lib/frappe.ts`, and always **relative URLs** (`/api/method/...`), never `http://localhost:8000`. The proxy sends `/api/...` to Frappe, and the relative URL keeps the request on the same address, so the browser sends the session cookie.
+Screens never call `fetch()` or write `useEffect` to load data. There are three layers, each in `src/lib/`:
+
+```
+ screen (React)      useDocList / useDoc / useSaveDoc ...     queries.ts       cache, loading, refresh after changes
+        │
+        ▼
+ ERPNext documents   getList / getDoc / saveDoc / submitDoc   frappe-docs.ts   one function per Frappe API
+        │
+        ▼
+ Frappe calls        frappeGet / frappePost                   frappe.ts        CSRF token, errors, server messages
+        │  /api/method/...  (relative URL → Caddy → Frappe, with the sid cookie)
+        ▼
+ Frappe: frappe.client.get_list, get_count, get, save, submit, cancel, delete; frappe.model.mapper.make_mapped_doc
+```
+
+Always use **relative URLs** (`/api/method/...`), never `http://localhost:8000`: the relative URL keeps the request on the same address, so the browser sends the session cookie. Decision: [D23](06-decisions.md#d23--data-layer-frappes-own-apis-with-tanstack-query).
+
+### Hooks (`queries.ts`), what screens use
+
+| Hook | Use | Notes |
+| --- | --- | --- |
+| `useDocList(params)` | A list page | `rows`, `total` (for Pagination), `isLoading` (first load), `isFetching` (any load; old rows stay while the next page loads), `error`, `refetch`. Params: `doctype`, `fields`, `filters`, `orFilters` (search across fields), `orderBy`, `start`, `pageLength` |
+| `useDocCount(params)` | Counts on status tabs | |
+| `useDoc(doctype, name)` | A document page | The whole document with child tables |
+| `useSaveDoc(doctype)` | Create or update | `save.mutate(doc, { onSuccess })`, `save.isPending`, `save.error`. Send the document as Frappe returned it, including `modified` |
+| `useSubmitDoc`, `useCancelDoc`, `useDeleteDoc` | Document actions | |
+
+After any change, the returned document goes into the cache (its page shows it at once) and every list and count of that DocType reloads.
+
+**Cache rules** (`(app)/query-provider.tsx`): data is fresh for 30 seconds, then reloads quietly when you come back to the page or the tab. Validation, permission and not-found errors are not retried; network and server errors are retried once. A 403 makes the app check the session once, and an expired session goes to `/login`.
+
+### Document functions (`frappe-docs.ts`)
+
+| Function | Frappe API |
+| --- | --- |
+| `getList`, `getCount` | `frappe.client.get_list`, `frappe.client.get_count` (with `orFilters`, the count uses `get_list` with `{"COUNT": "*"}`: Frappe v16 rejects `count(name)` written as text) |
+| `getDoc`, `getValue` | `frappe.client.get`, `frappe.client.get_value` |
+| `saveDoc` | `frappe.client.save`: creates when there is no name, updates otherwise |
+| `submitDoc`, `cancelDoc`, `deleteDoc` | `frappe.client.submit`, `cancel`, `delete` |
+| `makeMappedDoc(method, source)` | `frappe.model.mapper.make_mapped_doc`: the next document in a chain (Sales Order → Delivery Note), filled but not saved, like Desk's "Create" button |
+
+Filters are Frappe's: `[["status", "=", "Unpaid"], ["posting_date", ">=", "2026-12-01"]]` or `{ customer: "Nova Systems" }`.
+
+### Errors and messages (`frappe.ts`)
+
+Every error from Frappe becomes a `FrappeError` with `status`, `type` (Frappe's exception class) and `messages` (Frappe's own words, HTML removed). Measured on our dev site:
+
+| Case | Status | `type` | Message |
+| --- | --- | --- | --- |
+| Required field empty | 417 | `MandatoryError` | Customer Name is mandatory |
+| India Compliance check | 417 | `ValidationError` | Invalid GSTIN! The check digit validation has failed... |
+| Saving an old copy | 417 | `TimestampMismatchError` | ... has been modified after you have opened it. Please refresh... |
+| No permission | 403 | `PermissionError` | User ... does not have doctype access via role permission for document Sales Invoice |
+| Not logged in | 403 | `PermissionError` | You are not permitted to access this resource. Login to access |
+| POST without CSRF token | 400 | | |
+
+- **Show errors with `<ErrorAlert error={...} />`** above the form or list. Frappe's messages name the field by its label, not its fieldname, so they are not attached to single fields.
+- **Check in the browser what the user can fix there** (a required name, a valid GSTIN) and show it on the field with `FormField error`. Everything else is ERPNext's job.
+- **Messages with a successful answer** (`msgprint` warnings, notes) appear as toasts automatically.
+- The **CSRF token** is stored once by the app frame; `frappePost` sends it.
+
+### The reference screen: Sales → Customers
+
+`src/app/(app)/sales/customers/` is the first real screen and the pattern for list screens: status tabs with counts, a search over name and GSTIN (debounced 300 ms, sent as `orFilters`), sorting, paging, the empty states, and an "Add customer" dialog that checks the name and GSTIN in the browser, guesses the GST category from the GSTIN, and shows ERPNext's errors with `ErrorAlert`. ERPNext adds " - 1" to a repeated customer name, so the list shows the record name when it differs.
+
+### Low-level helpers
 
 | Helper | Use |
 | --- | --- |
-| `frappeGet(method, params)` | Read data: `GET /api/method/<method>?...` |
-| `frappePost(method, data, csrfToken)` | Change data: `POST /api/method/<method>` with the CSRF header |
-| `login(usr, pwd)` | `POST /api/method/login` |
-| `logout(csrfToken)` | `POST /api/method/logout` |
-| `getSessionInfo()` | Who is logged in: name, roles, company, currency, today's date on the server, the CSRF token (our backend API). Inside app pages, use `useSession()` instead |
-
-Errors from Frappe are thrown as `FrappeError`, with Frappe's own message (for example "Invalid Login. Try again.") and the HTTP status.
+| `frappeGet(method, params)` | Any whitelisted method with GET. Objects and arrays in `params` are sent as JSON |
+| `frappePost(method, data)` | Any whitelisted method with POST, with the CSRF token |
+| `login(usr, pwd)`, `logout()` | `POST /api/method/login`, `/logout` |
+| `getSessionInfo()` | Who is logged in (our backend API). Inside app pages, use `useSession()` instead |
 
 ## How login, the session and CSRF work
 
@@ -311,5 +377,6 @@ The dev server (`npm run dev`) starts by itself in the `web` container. To see i
 
 - The app frame is done (login, session, menu by role, placeholders).
 - The design system is complete (steps 1–5). Decisions: [D17](06-decisions.md#d17--our-own-design-system-on-radix-and-tailwind) to [D20](06-decisions.md#d20--one-app-shell-the-menu-is-data-filtered-by-role).
-- Next: a small data layer (list, open, save, submit, cancel ERPNext documents; Frappe's errors shown next to the right field), then the Selling screens.
+- The data layer is done, with Sales → Customers as the reference screen.
+- Next: the Selling screens (quotation, sales order, delivery, invoice), starting with the document form pattern (items table, totals from ERPNext, submit).
 - Screens are built the hybrid way: key screens hand-designed, the rest drawn from ERPNext's form definitions. See [D21](06-decisions.md#d21--screens-are-built-the-hybrid-way).

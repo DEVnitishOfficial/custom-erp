@@ -61,10 +61,13 @@ For standard documents (Customer, Item, Sales Order, ...), the frontend uses **F
 
 | Need | Built-in API |
 | --- | --- |
-| List documents | `GET /api/resource/Sales Order?fields=[...]&filters=[...]` |
-| Read one document | `GET /api/resource/Sales Order/SO-0001` |
-| Create / update | `POST` / `PUT /api/resource/Sales Order` |
-| Make the next document in a chain | `POST /api/method/erpnext.selling.doctype.quotation.quotation.make_sales_order` with `source_name` |
+| List documents, count them | `frappe.client.get_list`, `frappe.client.get_count` |
+| Read one document | `frappe.client.get` |
+| Create or update | `frappe.client.save` |
+| Submit, cancel, delete | `frappe.client.submit`, `frappe.client.cancel`, `frappe.client.delete` |
+| Make the next document in a chain | `frappe.model.mapper.make_mapped_doc` with `method` (e.g. `erpnext.selling.doctype.quotation.quotation.make_sales_order`) and `source_name` |
+
+All are called as `/api/method/<name>`. The frontend wraps them in `web/src/lib/frappe-docs.ts` (see 05-frontend, "Calling Frappe: the data layer").
 
 We write our own API only when the built-in ones are not enough: combining several calls into one for a screen, or logic ERPNext does not have.
 
