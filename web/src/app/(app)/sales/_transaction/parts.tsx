@@ -159,7 +159,7 @@ function StockNote({ row }: { row: TransactionItem }) {
   );
 }
 
-function ItemLabel({ row }: { row: TransactionItem }) {
+export function ItemLabel({ row }: { row: TransactionItem }) {
   return (
     <div className="min-w-0">
       <Text as="div" variant="body-strong" className="truncate">
@@ -181,21 +181,10 @@ function taxLabel(template: string): string {
 /* ── Summary ────────────────────────────────────────────────────────────── */
 
 /** Net total, each tax, rounding and the grand total, as ERPNext calculated them. */
-export function TransactionSummary({
-  doc,
-  preparing,
-  prepareError,
-  actions,
-  note,
-}: {
-  doc: TransactionDoc;
-  preparing: boolean;
-  prepareError: unknown;
-  actions?: ReactNode;
-  note?: ReactNode;
-}) {
-  const rows: TotalsRow[] = [
-    { label: "Subtotal", value: doc.net_total ?? 0 },
+/** Subtotal, each tax row, rounding, total, in words: as ERPNext calculated them. */
+export function totalsRows(doc: TransactionDoc, subtotalLabel = "Subtotal"): TotalsRow[] {
+  return [
+    { label: subtotalLabel, value: doc.net_total ?? 0 },
     ...(doc.taxes ?? []).map((t) => ({
       label: `${t.description ?? t.account_head}${t.rate ? ` ${t.rate}%` : ""}`,
       value: t.tax_amount ?? 0,
@@ -209,6 +198,22 @@ export function TransactionSummary({
     },
     ...(doc.in_words ? [{ label: "In words", text: doc.in_words, muted: true }] : []),
   ];
+}
+
+export function TransactionSummary({
+  doc,
+  preparing,
+  prepareError,
+  actions,
+  note,
+}: {
+  doc: TransactionDoc;
+  preparing: boolean;
+  prepareError: unknown;
+  actions?: ReactNode;
+  note?: ReactNode;
+}) {
+  const rows = totalsRows(doc);
 
   return (
     <Card>
@@ -260,7 +265,7 @@ export function PartyCard({ doc, name }: { doc: TransactionDoc; name: string | n
  * ERPNext's address_display is HTML with <br>: keep the lines as text. Its
  * "GSTIN: …" line is dropped, as the card shows the GSTIN on its own row.
  */
-function htmlToLines(html: string): string {
+export function htmlToLines(html: string): string {
   return html
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<[^>]*>/g, "")

@@ -27,7 +27,8 @@ web/
 │   │   │   │   ├── quotations/   list, new/, [name]/ and the quotation form (the document form pattern)
 │   │   │   │   ├── orders/       sales orders: list, new/ (?quotation=), [name]/, the order form
 │   │   │   │   ├── delivery/     pending deliveries + delivery notes: list, new/ (?order=), [name]/, the delivery form
-│   │   │   │   └── _transaction/ shared by every sales document: list page, loader, draft hook, actions, items, summary
+│   │   │   │   ├── invoices/     sales invoices: list, new/ (?order= or ?delivery=), [name]/, the invoice form and paper view
+│   │   │   │   └── _transaction/ shared by every sales document: list page, loader, draft hook, actions, items, summary, roles
 │   │   │   └── [...slug]/        placeholder for every menu page without a screen yet
 │   │   ├── login/page.tsx        "/login": login (Lumen screen 7)
 │   │   └── design-system/        "/design-system" (+ /shell, /setup): preview of the design system (development only)
@@ -311,9 +312,9 @@ Every error from Frappe becomes a `FrappeError` with `status`, `type` (Frappe's 
 
 `src/app/(app)/sales/customers/` is the first real screen and the pattern for list screens: status tabs with counts, a search over name and GSTIN (debounced 300 ms, sent as `orFilters`), sorting, paging, the empty states, and an "Add customer" dialog that checks the name and GSTIN in the browser, guesses the GST category from the GSTIN, and shows ERPNext's errors with `ErrorAlert`. ERPNext adds " - 1" to a repeated customer name, so the list shows the record name when it differs.
 
-### Sales document forms: Quotations, Sales Orders, Delivery Notes
+### Sales document forms: Quotations, Sales Orders, Delivery Notes, Sales Invoices
 
-`src/app/(app)/sales/quotations/` and `sales/orders/` follow one pattern, which Delivery Note and Sales Invoice will follow too: a list page, `new/`, and `[name]/` for an existing one, both showing the same form (`QuotationForm`, `SalesOrderForm`). Decision: [D24](06-decisions.md#d24--sales-forms-are-calculated-by-erpnext-on-the-server-without-saving).
+`src/app/(app)/sales/quotations/`, `orders/`, `delivery/` and `invoices/` follow one pattern: a list page, `new/`, and `[name]/` for an existing one, both showing the same form (`QuotationForm`, `SalesOrderForm`, `DeliveryNoteForm`, `SalesInvoiceForm`). Decision: [D24](06-decisions.md#d24--sales-forms-are-calculated-by-erpnext-on-the-server-without-saving).
 
 ```
  user picks customer / item / qty / rate
@@ -335,7 +336,8 @@ Every error from Frappe becomes a `FrappeError` with `status`, `type` (Frappe's 
 - **`_transaction/transaction-list.tsx`**: the whole list page from a few settings (DocType, path, tabs, columns): status tabs with counts, search over number and customer, sort, paging, empty states.
 - **`_transaction/document-loader.tsx`**: loads one document for `[name]/`, with the skeleton and ERPNext's error (not found, no permission).
 - **`_transaction/document-actions.tsx`**: `useDocumentActions` (Save as draft, Save and submit, Cancel, with toasts and the move from `/new` to `/NAME`) and `useConfirm` (one confirm dialog per form).
-- **`_transaction/parts.tsx`**: `TransactionItems` (the items table: item search, qty with its unit, rate, amount from ERPNext, the item's GST rate), `TransactionSummary` (subtotal, each tax row, rounding, total, amount in words, and the action buttons), `PartyCard` (billing address, GSTIN, place of supply).
+- **`_transaction/parts.tsx`**: `TransactionItems` (the items table: item search, qty with its unit, rate, amount from ERPNext, the item's GST rate), `TransactionSummary` (subtotal, each tax row, rounding, total, amount in words, and the action buttons; the rows come from `totalsRows(doc)`, which the invoice paper uses too), `PartyCard` (billing address, GSTIN, place of supply).
+- **`_transaction/roles.ts`**: which roles see which buttons, for doctypes where ERPNext's own permissions differ by role (`INVOICE_ROLES`, `INVOICE_CANCEL_ROLES`, `hasAnyRole(session, roles)`). It only keeps the screen tidy; Frappe still checks every call. `TransactionList canCreate={false}` hides "New …". See [D26](06-decisions.md#d26--invoice-buttons-follow-erpnexts-role-permissions-a-submitted-invoice-shows-as-paper).
 - **The browser checks** only that there is a customer and at least one item with a quantity. Everything else (prices, taxes, HSN codes, mandatory fields) is ERPNext's, shown with `ErrorAlert`.
 - **After submit** the form is read-only. A cancelled document shows a note; ERPNext's "Amend" comes later.
 - **POSTs when a page opens need the session first**: Frappe refuses a POST without the CSRF token, which arrives with the session. `DocumentLoader` waits for `useSession()`, and the `new/` pages pass `session ? source : null` to `useMappedDoc`. Without this, opening such a page directly (a link or a reload) fails with "Invalid Request".
@@ -355,6 +357,19 @@ Every error from Frappe becomes a `FrappeError` with `status`, `type` (Frappe's 
 - Each row shows **"In stock 48"** under the quantity (`TransactionItems showStock`), red ("Only 10 in stock") when the row asks for more. Submitting is stopped in the browser then; ERPNext would refuse it anyway. Lower a quantity to deliver part now and the rest later: the next delivery from the order offers what is left. The form asks ERPNext once when it opens (`prepareOnLoad`), so a saved draft shows today's stock.
 - The transporter is a name, not a link to a Supplier: sales users can't search suppliers.
 - Submitting takes the goods out of stock and updates the order (Delivered %); cancelling puts them back.
+- **Create invoice** (top right) on submitted delivery notes still to bill, for accounts users.
+
+**Sales Invoice** (Lumen screens 16 and 17):
+- **Who:** ERPNext gives Sales Invoice to Accounts User (read, create, submit) and Accounts Manager (also cancel). Sales roles have no access at all, so Invoices is in their menu only for accounts roles, and "Create invoice" on orders and deliveries shows only for them. Accounts User doesn't see "Cancel invoice".
+- **Where from:** "Create invoice" on a submitted order (To Deliver and Bill, To Bill) opens `/sales/invoices/new?order=NAME` (ERPNext's `sales_order.make_sales_invoice`); on a delivery note (To Bill, Partially Billed) `/sales/invoices/new?delivery=NAME` (`delivery_note.make_sales_invoice`). Only what is still to bill comes over, each row linked to its order or delivery row. "New invoice" on the list starts a blank one.
+- Fields: customer (locked when the rows come from an order or a delivery), customer's PO number, **invoice date** (another date than today sets `set_posting_time`), **due date** (not before the invoice date; ERPNext's mapping sets it to the invoice date when the customer has no payment terms), terms.
+- **"Goods leave stock with this invoice"** (`update_stock`): for goods sent without a delivery note. On, it shows a Warehouse field and "In stock" under each row, and blocks submitting a row with too little stock, like a delivery note. It is hidden when the rows come from a delivery note: that delivery already took the goods.
+- Lower a quantity to bill part now and the rest later; the order or delivery offers the rest next time.
+- **A submitted invoice is shown as paper** (screen 17), not as a read-only form: company and GSTIN, "Tax invoice" and number, billed to (address, GSTIN or "Unregistered"), invoice and due dates, place of supply, the items with HSN and GST rate, the totals, and the IRN when there is one. Beside it: **Balance due** (outstanding amount, "₹X received of ₹Y", status) and **Compliance** (e-invoice and e-way bill status from India Compliance).
+- **Download PDF** opens Frappe's `download_pdf` for the "GST Tax Invoice" print format (India Compliance) in a new tab. It is a plain link: the browser sends the session cookie, and a GET needs no CSRF token.
+- Submitting posts the sale to the accounts and updates the order and delivery (Billed %). Cancelling (Accounts Manager) reverses it; ERPNext refuses to cancel an invoice with payments against it.
+- List: Lumen's columns (Invoice, Customer, Date, Due, Amount, Balance, Payment, E-invoice). Tabs: All, Draft, Unpaid (Unpaid, Partly Paid and their "Discounted" forms), Overdue, Paid, Cancelled.
+- Not yet: Record payment (comes with Payments), Send on WhatsApp, Send reminder, Export, credit notes (returns), generating the e-invoice IRN and e-way bill (India Compliance's own buttons, later).
 
 ### Low-level helpers
 
@@ -403,7 +418,7 @@ Every signed-in page is in `src/app/(app)/` and gets the Lumen frame (sidebar, t
                           └─ System User ────────────► sidebar with the menu for their roles
 ```
 
-- **The menu** is in `(app)/navigation.tsx`. Each entry lists the ERPNext roles that see it; a parent shows when one of its children does. Example: a user with only Sales User sees Home, Sales (Overview, Quotations, Orders, Delivery, Invoices, Customers) and Reports. Hiding a menu entry is not security: Frappe checks permissions on every call.
+- **The menu** is in `(app)/navigation.tsx`. Each entry lists the ERPNext roles that see it; a parent shows when one of its children does. Example: a user with only Sales User sees Home, Sales (Overview, Quotations, Orders, Delivery, Customers) and Reports; Invoices is for Accounts User and Accounts Manager, because ERPNext gives sales roles no access to Sales Invoice. Hiding a menu entry is not security: Frappe checks permissions on every call.
 - **The user menu** (bottom of the sidebar): Log out, and "Open ERPNext Desk" for System Managers.
 - **`useSession()`** gives a page the user, roles, company, currency, `today` and `csrf_token`. It is `null` for a moment while Frappe answers; show `<PageSkeleton />` then. The frame always renders the page, so its static parts appear at once and Next.js can prefetch it.
 - **Placeholder pages.** Every menu link without a screen shows "This screen is being built" (`(app)/[...slug]/page.tsx`). A real screen added at, for example, `(app)/sales/invoices/page.tsx` takes over that URL by itself. An unknown URL shows the 404 page (the status is 200, because the check runs in streamed content).
@@ -438,5 +453,6 @@ The dev server (`npm run dev`) starts by itself in the `web` container. To see i
 - Selling, step 1: Quotations (list, form, save, submit, cancel), the pattern for every sales document.
 - Selling, step 2: Sales Orders (from a quotation or blank, delivery date and warehouse, progress, hold, close, cancel).
 - Selling, step 3: Delivery (pending deliveries, delivery notes from an order or blank, stock per row, partial delivery, cancel).
-- Next: Sales Invoice (from an order or a delivery), then Receivables.
+- Selling, step 4: Sales Invoices (from an order, a delivery or blank, optional stock update, paper view, PDF, balance, compliance, cancel by Accounts Manager).
+- Next: Receivables and Payment Entry (Record payment).
 - Screens are built the hybrid way: key screens hand-designed, the rest drawn from ERPNext's form definitions. See [D21](06-decisions.md#d21--screens-are-built-the-hybrid-way).

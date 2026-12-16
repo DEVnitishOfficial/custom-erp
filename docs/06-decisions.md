@@ -288,3 +288,20 @@ None right now. "How screens are built" was decided on 2026-12-16: see [D21](#d2
   - **Saving the new order at once** (one click, then edit): leaves drafts nobody asked for when the user changes their mind.
   - **Handing the mapped document to the next page in memory:** lost on reload; the URL way costs one extra call.
 
+## D26 – Invoice buttons follow ERPNext's role permissions; a submitted invoice shows as paper
+
+**Date:** 2026-12-16 · **Status:** decided
+
+**The problem:** ERPNext gives Sales Invoice to accounts roles only. Accounts User can read, create and submit; only Accounts Manager can cancel; Sales User and Sales Manager can't even read it. A screen that shows every button to everyone ends in "does not have doctype access" errors. Lumen also draws a submitted invoice (screen 17) as the invoice itself, not as a form.
+
+- **Decision:**
+  - Which buttons a user sees comes from their roles, in one place: `web/src/app/(app)/sales/_transaction/roles.ts` (`INVOICE_ROLES` = Accounts User, Accounts Manager; `INVOICE_CANCEL_ROLES` = Accounts Manager). Invoices is in the menu, and "Create invoice" on orders and deliveries is shown, only for accounts roles; "Cancel invoice" only for Accounts Manager.
+  - A submitted or cancelled invoice is shown as paper ("Tax invoice" with company, customer, GSTINs, items with HSN, totals, IRN), with Balance due and Compliance beside it. A draft uses the normal sales form.
+  - The PDF is Frappe's own `download_pdf` with India Compliance's "GST Tax Invoice" print format.
+- **Why:**
+  - The lists mirror ERPNext's standard DocPerm, which we don't change (Phase 1 keeps standard ERPNext). Frappe still checks every call, so a wrong list only shows or hides a button; it never opens a door.
+  - The paper view is what the customer gets, so the accounts user checks the real thing before sending it; the PDF is the same print format Desk and India Compliance use, with no layout of our own to keep in step.
+- **Rejected:**
+  - **Reading each document's permissions from Frappe** (`frappe.desk.form.load.getdoc` returns them): exact even after a client changes Role Permissions, but needs a second loader for every document. Revisit if clients change invoice permissions; then only `roles.ts` or the loader changes.
+  - **Showing every button and letting ERPNext refuse:** the user finds out after clicking.
+  - **Our own PDF layout in Next.js:** a second invoice layout to keep GST-correct.

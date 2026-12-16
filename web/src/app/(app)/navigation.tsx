@@ -49,7 +49,7 @@ export const APP_NAV: NavGroup[] = [
           { label: "Quotations", href: "/sales/quotations", roles: SALES },
           { label: "Orders", href: "/sales/orders", roles: SALES },
           { label: "Delivery", href: "/sales/delivery", roles: [...SALES, ...STOCK] },
-          { label: "Invoices", href: "/sales/invoices", roles: [...SALES, ...ACCOUNTS] },
+          { label: "Invoices", href: "/sales/invoices", roles: ACCOUNTS },
           { label: "Customers", href: "/sales/customers", roles: [...SALES, ...ACCOUNTS] },
         ],
       },
