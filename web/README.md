@@ -34,11 +34,14 @@ Build screens only from `@/components/brand` (tokens; components such as `Button
 
 ## Calling Frappe
 
-Use the helpers in `src/lib/frappe.ts`. Always call relative URLs such as `/api/method/...`; the proxy sends them to Frappe.
+Use the data layer in `src/lib/`, never `fetch()` in a screen:
 
-- **Reading data:** `frappeGet("method.path", params)`
-- **Changing data:** `frappePost("method.path", data, csrfToken)`. Logged-in users must send the CSRF token, which `getSessionInfo()` returns.
-- **Inside app pages:** `useSession()` from `src/app/(app)/app-frame.tsx` gives the user, roles, company, today's date (server) and the CSRF token.
+- **In screens:** hooks from `src/lib/queries.ts`: `useDocList`, `useDocCount`, `useDoc`, `useSaveDoc`, `useSubmitDoc`, `useCancelDoc`, `useDeleteDoc`. Show errors with `<ErrorAlert error={...} />`.
+- **Document functions:** `src/lib/frappe-docs.ts` (`getList`, `getDoc`, `saveDoc`, `makeMappedDoc`...), built on Frappe's own APIs.
+- **Low level:** `frappeGet` / `frappePost` in `src/lib/frappe.ts`, always with relative URLs (`/api/method/...`). The CSRF token is sent for you.
+- **The user:** `useSession()` from `src/app/(app)/app-frame.tsx` gives the user, roles, company and today's date (server).
+
+`src/app/(app)/sales/customers/` is the reference screen. Details: [docs/05-frontend.md](../docs/05-frontend.md#calling-frappe-the-data-layer).
 
 ## Commands
 

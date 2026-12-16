@@ -20,9 +20,10 @@ import {
   toast,
   TopBar,
 } from "@/components/brand";
-import { type AppSession, FrappeError, getSessionInfo, logout } from "@/lib/frappe";
+import { type AppSession, FrappeError, getSessionInfo, logout, onServerMessages, setCsrfToken } from "@/lib/frappe";
 
 import { breadcrumbFor, navForRoles } from "./navigation";
+import { QueryProvider } from "./query-provider";
 
 /* ── Session ────────────────────────────────────────────────────────────── */
 
@@ -82,6 +83,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       .then((info) => {
         if (cancelled) return;
         if (!("full_name" in info)) return goToLogin();
+        setCsrfToken(info.csrf_token);
         setState({ kind: info.user_type === "System User" ? "ready" : "no-access", session: info });
       })
       .catch((e: unknown) => {
@@ -91,6 +93,20 @@ export function AppFrame({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, [attempt]);
+
+  // Messages Frappe sends with a successful answer (warnings, notes) become toasts.
+  useEffect(() => {
+    onServerMessages((messages) => {
+      for (const m of messages) {
+        if (!m.message) continue;
+        if (m.indicator === "red") toast.error(m.message);
+        else if (m.indicator === "orange" || m.indicator === "yellow") toast.warning(m.message);
+        else if (m.indicator === "green") toast.success(m.message);
+        else toast(m.message);
+      }
+    });
+    return () => onServerMessages(undefined);
+  }, []);
 
   if (state.kind === "error") {
     return (
@@ -135,7 +151,11 @@ export function AppFrame({ children }: { children: ReactNode }) {
     );
   }
 
-  return <SignedInShell session={state.kind === "ready" ? state.session : null}>{children}</SignedInShell>;
+  return (
+    <QueryProvider>
+      <SignedInShell session={state.kind === "ready" ? state.session : null}>{children}</SignedInShell>
+    </QueryProvider>
+  );
 }
 
 function SignedInShell({ session, children }: { session: AppSession | null; children: ReactNode }) {

@@ -15,6 +15,7 @@ import {
 import { type ReactNode, useState } from "react";
 
 import {
+  Alert,
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -43,6 +44,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
+  ErrorAlert,
   Heading,
   Input,
   Label,
@@ -77,6 +79,7 @@ import {
   toast,
   Tooltip,
 } from "@/components/brand";
+import { FrappeError } from "@/lib/frappe";
 import { cn } from "@/lib/cn";
 
 /** Live examples of every primitive, in every state. */
@@ -434,6 +437,29 @@ export function PrimitivesDemo() {
               </SheetFooter>
             </SheetContent>
           </Sheet>
+        </div>
+      </Section>
+
+      <Section
+        title="Alerts"
+        note="Messages inside the page. ErrorAlert shows Frappe's own words after a failed save or load; toasts are for short confirmations."
+      >
+        <div className="grid gap-3 md:grid-cols-2">
+          <Alert tone="brand" title="e-Invoice will be generated on submit">IRN and QR code come from the GST portal.</Alert>
+          <Alert tone="success" title="Payment recorded">₹18,500.00 received from Kiran Retail.</Alert>
+          <Alert tone="warning" title="Credit limit crossed">Sharma Traders owes ₹4,20,000 against a limit of ₹4,00,000.</Alert>
+          <ErrorAlert
+            title="Could not save"
+            error={new FrappeError("Customer Name is mandatory", 417, "MandatoryError", [
+              "Customer Name is mandatory",
+              "Invalid GSTIN! The check digit validation has failed.",
+            ])}
+            action={
+              <Button size="sm" variant="secondary">
+                Try again
+              </Button>
+            }
+          />
         </div>
       </Section>
 
