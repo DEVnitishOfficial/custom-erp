@@ -103,6 +103,10 @@
   --shadow-popover: 0 8px 28px rgba(36, 17, 41, 0.06);
   --shadow-overlay: 0 16px 48px rgba(36, 17, 41, 0.18); /* ours: dialogs, menus */
 
+  /* ── Widths ───────────────────────────────────────────── */
+  --container-page: 1200px; /* max-w-page: page body (Lumen) */
+  --container-focus: 600px; /* max-w-focus: login and setup card */
+
   /* ── Motion ───────────────────────────────────────────── */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
@@ -119,6 +123,8 @@
   --animate-pop-out: pop-out 100ms ease-in;
   --animate-sheet-in: sheet-in 250ms var(--ease-standard); /* side panels */
   --animate-sheet-out: sheet-out 200ms ease-in;
+  --animate-drawer-in: drawer-in 250ms var(--ease-standard); /* mobile sidebar, from the left */
+  --animate-drawer-out: drawer-out 200ms ease-in;
 
   @keyframes overlay-in {
     from { opacity: 0; }
@@ -143,6 +149,12 @@
   }
   @keyframes sheet-out {
     to { transform: translateX(100%); }
+  }
+  @keyframes drawer-in {
+    from { transform: translateX(-100%); }
+  }
+  @keyframes drawer-out {
+    to { transform: translateX(-100%); }
   }
 }
 

@@ -23,7 +23,10 @@ const twMerge = extendTailwindMerge({
         "pop-out",
         "sheet-in",
         "sheet-out",
+        "drawer-in",
+        "drawer-out",
       ],
+      container: ["page", "focus"],
     },
   },
 });

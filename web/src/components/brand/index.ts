@@ -8,7 +8,7 @@
 //   primitives/  Button, Input, Select, Dialog, Menu, Tabs, Toast...          step 2
 //   fields/      FormField, LinkField, DateField, CurrencyField, GSTIN...    step 3
 //   data/        DataTable, StatusPill, StatusTabs, ItemsTable, Totals...    step 4
-//   layout/      AppShell, Sidebar, PageHeader, Card...                      step 5
+//   layout/      AppShell, Sidebar, TopBar, PageHeader, Card, StatGrid...    step 5
 //
 // Screens import from "@/components/brand" only, never from a file inside it,
 // and never use raw colours or pixel sizes.
@@ -117,3 +117,27 @@ export {
 } from "./data/list-parts";
 export { Amount, type TotalsRow, TotalsPanel } from "./data/money";
 export { STATUS_TONES, StatusPill, statusTone } from "./data/status-pill";
+
+/* Layout */
+export { AppShell, SidebarTrigger, useAppShell } from "./layout/app-shell";
+export {
+  Card,
+  CardBody,
+  CardFooter,
+  CardHeader,
+  CardList,
+  CardListItem,
+  DescriptionList,
+} from "./layout/card";
+export { FocusPanel, FocusShell, ProductMark, type WizardStep, WizardSteps } from "./layout/focus-shell";
+export { Page, PageColumns, PageHeader, PageSection } from "./layout/page";
+export {
+  Sidebar,
+  type SidebarGroup,
+  type SidebarItem,
+  type SidebarLink,
+  SidebarOrgSwitcher,
+  SidebarUser,
+} from "./layout/sidebar";
+export { ProgressSteps, Stat, StatGrid } from "./layout/stat";
+export { Breadcrumb, type Crumb, TopBar, TopBarSearch } from "./layout/top-bar";

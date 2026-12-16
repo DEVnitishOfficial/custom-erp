@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 
 import { DataDemo } from "./data-demo";
 import { FieldsDemo } from "./fields-demo";
+import { LayoutDemo } from "./layout-demo";
 import { PrimitivesDemo } from "./primitives-demo";
 import { TokenValue } from "./token-value";
 
@@ -248,6 +249,17 @@ export default function DesignSystemPage() {
           </p>
         </div>
         <DataDemo />
+      </section>
+
+      <section className="space-y-4">
+        <div className="space-y-0.5 px-1">
+          <h2 className={typography["page-title"]}>Layout</h2>
+          <p className={typography["body-muted"]}>
+            The frame of every screen. Open the two full-page previews to try the sidebar, the top bar and the
+            mobile drawer (make the window narrow).
+          </p>
+        </div>
+        <LayoutDemo />
       </section>
 
       <Section title="Layers" note="Stacking order for anything that floats. Never write a raw z-index.">
