@@ -305,3 +305,17 @@ None right now. "How screens are built" was decided on 2026-12-16: see [D21](#d2
   - **Reading each document's permissions from Frappe** (`frappe.desk.form.load.getdoc` returns them): exact even after a client changes Role Permissions, but needs a second loader for every document. Revisit if clients change invoice permissions; then only `roles.ts` or the loader changes.
   - **Showing every button and letting ERPNext refuse:** the user finds out after clicking.
   - **Our own PDF layout in Next.js:** a second invoice layout to keep GST-correct.
+
+## D27 – Payments are built by ERPNext from the invoices they settle
+
+**Date:** 2026-12-17 · **Status:** decided
+
+- **Decision:**
+  - One backend API, `custom_erp_backend.api.payment.prepare_payment`, builds a Payment Entry from the user's allocations: ERPNext's `get_payment_entry` for the first invoice (party, accounts, payment type), `get_reference_details` for every invoice, the mode of payment's account, and `set_amounts` for the totals. Nothing is saved; the screen then saves and submits it with `frappe.client`.
+  - Receivables and Payables share one payment form. The browser only suggests how the amount is split (oldest due first, each up to what the invoice owes); the user can change it, and ERPNext validates every allocation on save.
+- **Why:**
+  - The same reasons as D24: ERPNext decides the party account, the bank account, the payment type, exchange rates and the unallocated amount, and later TDS on payments, with no copy of that logic in Next.js.
+  - Lumen's Receivables screen settles several invoices with one payment, which `get_payment_entry` alone (one invoice) does not do.
+- **Rejected:**
+  - **Building the Payment Entry in the browser** and only saving it: we would copy which accounts and fields a payment needs, and miss ERPNext's later changes.
+  - **One payment per invoice** (only "Record payment" on the invoice): simpler, but one bank transfer for three invoices would become three payments, which doesn't match the bank statement.

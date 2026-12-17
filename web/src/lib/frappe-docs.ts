@@ -95,6 +95,19 @@ export function getCount(
   return frappeGet<number>("frappe.client.get_count", { doctype, filters }, { signal });
 }
 
+/**
+ * The total of one field over the matching rows, e.g. what customers owe:
+ *   getSum("Sales Invoice", "outstanding_amount", [["docstatus", "=", 1]])
+ * Frappe v16 takes SQL functions only in dict form: {"SUM": field, "as": "total"}.
+ */
+export function getSum(doctype: string, field: string, filters?: Filters, signal?: AbortSignal): Promise<number> {
+  return frappeGet<{ total: number | null }[]>(
+    "frappe.client.get_list",
+    { doctype, fields: [{ SUM: field, as: "total" }], filters, limit_page_length: 1 },
+    { signal },
+  ).then((rows) => rows[0]?.total ?? 0);
+}
+
 /** One whole document with its child tables: frappe.client.get. */
 export function getDoc<T extends DocBase = DocBase>(doctype: string, name: string, signal?: AbortSignal): Promise<T> {
   return frappeGet<T>("frappe.client.get", { doctype, name }, { signal });
@@ -149,13 +162,42 @@ export function makeMappedDoc<T extends DocBase>(method: string, sourceName: str
 }
 
 /**
- * Fill and calculate a sales document without saving it, with ERPNext's own code
- * (our backend: custom_erp_backend.api.transaction.prepare). Use it while the user
- * edits a quotation, order, delivery note or invoice: rows with only item_code and qty
- * get name, UOM, price and GST rate; totals and taxes are calculated.
- * `partyChanged`: the customer changed, so addresses, place of supply and taxes are
- * taken again from ERPNext.
+ * Fill and calculate a sales or buying document without saving it, with ERPNext's own
+ * code (our backend: custom_erp_backend.api.transaction.prepare). Use it while the user
+ * edits a quotation, order, delivery note, invoice, purchase order, goods receipt or
+ * purchase bill: rows with only item_code and qty get name, UOM, price and GST rate;
+ * totals, taxes and (on purchase bills) TDS are calculated.
+ * `partyChanged`: the customer or supplier changed, so addresses, place of supply and
+ * taxes are taken again from ERPNext.
  */
 export function prepareDoc<T extends DocBase>(doc: Partial<T> & { doctype: string }, partyChanged = false): Promise<T> {
   return frappePost<T>("custom_erp_backend.api.transaction.prepare", { doc, party_changed: partyChanged });
+}
+
+/** Part of a payment that settles one invoice. */
+export type PaymentAllocation = {
+  reference_doctype: "Sales Invoice" | "Purchase Invoice";
+  reference_name: string;
+  allocated_amount: number;
+};
+
+/**
+ * A Payment Entry for one customer's or supplier's invoices, filled by ERPNext and
+ * not saved (our backend: custom_erp_backend.api.payment.prepare_payment). Sales
+ * invoices make a "Receive" entry, purchase invoices a "Pay" entry. `paidAmount`
+ * above the allocations stays unallocated (an advance). Save the result with
+ * saveDoc(), then submitDoc().
+ */
+export function preparePayment<T extends DocBase>(args: {
+  allocations: PaymentAllocation[];
+  paidAmount?: number | null;
+  modeOfPayment?: string | null;
+  postingDate?: string | null;
+}): Promise<T> {
+  return frappePost<T>("custom_erp_backend.api.payment.prepare_payment", {
+    allocations: args.allocations,
+    paid_amount: args.paidAmount ?? undefined,
+    mode_of_payment: args.modeOfPayment ?? undefined,
+    posting_date: args.postingDate ?? undefined,
+  });
 }

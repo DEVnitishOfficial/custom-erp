@@ -20,6 +20,7 @@ import {
   getCount,
   getDoc,
   getList,
+  getSum,
   type ListParams,
   makeMappedDoc,
   saveDoc,
@@ -101,6 +102,15 @@ export function useDocCounts(doctype: string, filtersList: Filter[][], orFilters
       queryFn: ({ signal }: { signal: AbortSignal }) => getCount(doctype, filters, orFilters, signal),
     })),
     combine: (results) => results.map((r) => r.data),
+  });
+}
+
+/** The total of one field over the matching rows, e.g. outstanding amounts. Refreshes with the DocType's lists. */
+export function useDocSum(doctype: string, field: string, filters?: Filter[], enabled = true) {
+  return useQuery({
+    queryKey: [...docKeys.lists(doctype), "sum", field, filters] as const,
+    queryFn: ({ signal }) => getSum(doctype, field, filters, signal),
+    enabled,
   });
 }
 

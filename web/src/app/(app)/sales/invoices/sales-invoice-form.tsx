@@ -71,6 +71,8 @@ export function SalesInvoiceForm({ initial }: { initial: SalesInvoiceDoc }) {
   const canInvoice = hasAnyRole(session, INVOICE_ROLES);
   const canCancel = hasAnyRole(session, INVOICE_CANCEL_ROLES);
   const editable = (initial.docstatus ?? 0) === 0 && canInvoice;
+  // Payment Entry belongs to the same accounts roles as invoices.
+  const canPay = canInvoice && initial.docstatus === 1 && (initial.outstanding_amount ?? 0) > 0;
   const { doc, change, reset, preparing, prepareError, dirty } = useTransactionDraft(initial, {
     editable,
     prepareOnLoad: true,
@@ -158,24 +160,33 @@ export function SalesInvoiceForm({ initial }: { initial: SalesInvoiceDoc }) {
               <BalanceCard
                 doc={doc}
                 actions={
-                  doc.docstatus === 1 && canCancel ? (
-                    <Button
-                      variant="secondary"
-                      onClick={() =>
-                        confirm.ask({
-                          title: `Cancel ${doc.name}?`,
-                          description:
-                            "Its accounting entries are reversed and what it billed can be billed again. An invoice with payments against it can't be cancelled. This can't be undone.",
-                          action: "Cancel invoice",
-                          tone: "danger",
-                          run: actions.cancel,
-                        })
-                      }
-                      loading={actions.cancelling}
-                      disabled={actions.busy}
-                    >
-                      Cancel invoice
-                    </Button>
+                  doc.docstatus === 1 && (canCancel || canPay) ? (
+                    <>
+                      {canPay && (
+                        <Button asChild>
+                          <Link href={`/payments/receivables?invoice=${encodeURIComponent(doc.name)}`}>Record payment</Link>
+                        </Button>
+                      )}
+                      {canCancel && (
+                        <Button
+                          variant="secondary"
+                          onClick={() =>
+                            confirm.ask({
+                              title: `Cancel ${doc.name}?`,
+                              description:
+                                "Its accounting entries are reversed and what it billed can be billed again. An invoice with payments against it can't be cancelled. This can't be undone.",
+                              action: "Cancel invoice",
+                              tone: "danger",
+                              run: actions.cancel,
+                            })
+                          }
+                          loading={actions.cancelling}
+                          disabled={actions.busy}
+                        >
+                          Cancel invoice
+                        </Button>
+                      )}
+                    </>
                   ) : undefined
                 }
               />
