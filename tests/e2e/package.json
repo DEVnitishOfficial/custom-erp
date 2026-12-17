@@ -1,0 +1,9 @@
+{
+  "name": "custom-erp-e2e",
+  "private": true,
+  "description": "Browser test scripts for the custom-erp screens (Playwright). See README.md.",
+  "type": "commonjs",
+  "dependencies": {
+    "playwright": "^1.66.0"
+  }
+}

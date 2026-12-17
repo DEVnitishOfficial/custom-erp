@@ -513,5 +513,5 @@ The dev server (`npm run dev`) starts by itself in the `web` container. To see i
 - Buying, step 1: Suppliers (GSTIN, TDS, payable, add) and Purchase Orders (supplier GST, required-by date, progress, hold, close, cancel).
 - Buying, step 2: Goods receipt (expected goods, accepted and rejected quantities, rejected warehouse, cancel).
 - Buying, step 3: Bills with TDS (from a receipt, an order or blank; TDS shown while typing) and Payables (pay suppliers against bills).
-- Not built in Phase 1 screens yet: Requisitions (Material Request), Buying overview, Inventory, GST and TDS returns, reports. The menu shows them as placeholders.
+- Not built in Phase 1 screens yet: Requisitions (Material Request), Sales and Buying overviews, the home dashboard, Inventory, GST and TDS, Reports, Settings, the onboarding wizard. The menu shows them as placeholders. The plan for each is in [12 – Status and handover](12-status-and-handover.md#what-is-left-module-by-module).
 - Screens are built the hybrid way: key screens hand-designed, the rest drawn from ERPNext's form definitions. See [D21](06-decisions.md#d21--screens-are-built-the-hybrid-way).

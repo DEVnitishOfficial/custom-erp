@@ -98,6 +98,11 @@ A Sales Order can also go straight to a Sales Invoice (`make_sales_invoice`, sal
 | Buying screens: Suppliers (GSTIN, TDS, payable) and Purchase Orders | Done |
 | Buying screens: Goods receipt (accepted and rejected quantities) | Done |
 | Buying screens: Bills with TDS, Payables | Done |
-| Requisitions, inventory, GST and TDS returns, reports | Next |
-| Phase 1 screens: O2C, then P2P | Not started |
+| End-to-end example (buy, manufacture in the backend, sell, pay; books checked) | Done, 2026-12-16 |
+| Inventory, reports, GST and TDS (e-invoice, e-way bill, GSTR-1), requisitions, dashboards | Not started |
+| Onboarding wizard (Lumen 1–6), choose organisation | Not started (design preview only) |
+| Automated tests in CI | Not started (reference scripts in `tests/e2e/`) |
+| WhatsApp | Not started (end of Phase 1) |
 | Deployment (cloud not chosen) | Not started |
+
+What each open item needs, and how to build it: [12 – Status and handover](12-status-and-handover.md#what-is-left-module-by-module).

@@ -1,0 +1,198 @@
+"""End-to-end example helper. Copy it into the app folder only while you run the example, then delete it.
+
+setup: masters for the example (raw materials, a finished Study Table, its BOM).
+manufacture: Work Order -> Material Transfer for Manufacture -> Manufacture, as mfg.e2e.
+report: what the whole cycle posted (GL by account, trial balance check, P&L, stock).
+"""
+
+import json
+
+import frappe
+from frappe.utils import flt
+
+# The site's default company (made by the setup wizard), whatever it is called.
+COMPANY = frappe.defaults.get_global_default("company")
+ABBR = frappe.db.get_value("Company", COMPANY, "abbr") if COMPANY else None
+FG = "STUDY-TABLE"
+RAW = [
+	# code, name, hsn, buying price, qty per table
+	("WOOD-TOP", "Table top, engineered wood", "441299", 1200, 1),
+	("STEEL-LEG", "Steel table leg", "732690", 250, 4),
+	("SCREW-KIT", "Screw and bracket kit", "731829", 50, 1),
+]
+PRICE_FG = 6500
+QTY = 10
+
+
+def _item(code, name, group, hsn, include_in_mfg):
+	if frappe.db.exists("Item", code):
+		return
+	frappe.get_doc(
+		{
+			"doctype": "Item",
+			"item_code": code,
+			"item_name": name,
+			"item_group": group,
+			"gst_hsn_code": hsn,
+			"is_stock_item": 1,
+			"stock_uom": "Nos",
+			"include_item_in_manufacturing": include_in_mfg,
+			"taxes": [{"item_tax_template": f"GST 18% - {ABBR}"}],
+			"item_defaults": [{"company": COMPANY, "default_warehouse": f"Stores - {ABBR}"}],
+		}
+	).insert(ignore_permissions=True)
+
+
+def _price(code, price_list, rate):
+	if not frappe.db.exists("Item Price", {"item_code": code, "price_list": price_list}):
+		frappe.get_doc(
+			{"doctype": "Item Price", "item_code": code, "price_list": price_list, "price_list_rate": rate}
+		).insert(ignore_permissions=True)
+
+
+def setup():
+	frappe.set_user("Administrator")
+	for code, name, hsn, price, _ in RAW:
+		_item(code, name, "Raw Material", hsn, 1)
+		_price(code, "Standard Buying", price)
+	_item(FG, "Study Table", "Products", "940320", 0)
+	_price(FG, "Standard Selling", PRICE_FG)
+	frappe.db.commit()
+
+	frappe.set_user("mfg.e2e@example.com")
+	bom = frappe.db.get_value("BOM", {"item": FG, "docstatus": 1, "is_default": 1})
+	if not bom:
+		doc = frappe.get_doc(
+			{
+				"doctype": "BOM",
+				"item": FG,
+				"company": COMPANY,
+				"quantity": 1,
+				"is_active": 1,
+				"is_default": 1,
+				"rm_cost_as_per": "Price List",
+				"buying_price_list": "Standard Buying",
+				"items": [{"item_code": c, "qty": q} for c, _, _, _, q in RAW],
+			}
+		).insert()
+		doc.submit()
+		bom = doc.name
+	frappe.db.commit()
+	print("setup ok, BOM", bom, "cost per table", frappe.db.get_value("BOM", bom, "total_cost"))
+
+
+def manufacture():
+	from erpnext.manufacturing.doctype.work_order.work_order import make_stock_entry
+
+	frappe.set_user("mfg.e2e@example.com")
+	bom = frappe.db.get_value("BOM", {"item": FG, "docstatus": 1, "is_default": 1})
+	wo = frappe.get_doc(
+		{
+			"doctype": "Work Order",
+			"production_item": FG,
+			"bom_no": bom,
+			"qty": QTY,
+			"company": COMPANY,
+			"source_warehouse": f"Stores - {ABBR}",
+			"wip_warehouse": f"Work In Progress - {ABBR}",
+			"fg_warehouse": f"Finished Goods - {ABBR}",
+		}
+	).insert()
+	wo.submit()
+	print("work order", wo.name, wo.status)
+
+	for purpose in ("Material Transfer for Manufacture", "Manufacture"):
+		se = frappe.get_doc(make_stock_entry(wo.name, purpose, QTY))
+		se.insert()
+		se.submit()
+		print(
+			purpose,
+			"->",
+			se.name,
+			[(d.item_code, d.qty, d.s_warehouse, d.t_warehouse, flt(d.valuation_rate, 2)) for d in se.items],
+		)
+	frappe.db.commit()
+	wo.reload()
+	print("work order", wo.name, wo.status, "produced", wo.produced_qty)
+
+
+def report():
+	frappe.set_user("Administrator")
+	print("== documents")
+	for dt in (
+		"Quotation", "Sales Order", "Delivery Note", "Sales Invoice", "Purchase Order", "Purchase Receipt",
+		"Purchase Invoice", "Payment Entry", "BOM", "Work Order", "Stock Entry",
+	):
+		rows = frappe.get_all(dt, filters={"docstatus": 1}, fields=["name", "status" if dt not in ("BOM", "Stock Entry") else "name as s"], order_by="creation")
+		print(f"{dt}: {[r.name + (' ' + r.status if r.get('status') else '') for r in rows]}")
+
+	print("== GL by account (submitted, not cancelled)")
+	gl = frappe.db.sql(
+		"""select account, sum(debit) d, sum(credit) c from `tabGL Entry`
+		where company=%s and is_cancelled=0 group by account order by account""",
+		COMPANY,
+		as_dict=True,
+	)
+	td = tc = 0
+	for r in gl:
+		td += r.d
+		tc += r.c
+		print(f"  {r.account:<40} Dr {r.d:>12,.2f}  Cr {r.c:>12,.2f}  net {r.d - r.c:>12,.2f}")
+	print(f"  TOTAL Dr {td:,.2f} Cr {tc:,.2f} balanced={abs(td - tc) < 0.01}")
+
+	print("== GL per voucher type")
+	for r in frappe.db.sql(
+		"""select voucher_type, voucher_no, sum(debit) d, sum(credit) c from `tabGL Entry`
+		where company=%s and is_cancelled=0 group by voucher_type, voucher_no order by min(creation)""",
+		COMPANY,
+		as_dict=True,
+	):
+		print(f"  {r.voucher_type:<18} {r.voucher_no:<22} Dr=Cr {r.d:>12,.2f} {'OK' if abs(r.d - r.c) < 0.01 else 'UNBALANCED'}")
+
+	from frappe.desk.query_report import run as run_report
+
+	fy = frappe.db.get_value("Fiscal Year", {"year_start_date": ("<=", frappe.utils.today()), "year_end_date": (">=", frappe.utils.today())})
+	filters = {
+		"company": COMPANY, "from_fiscal_year": fy, "to_fiscal_year": fy, "fiscal_year": fy,
+		"period_start_date": frappe.db.get_value("Fiscal Year", fy, "year_start_date"),
+		"period_end_date": frappe.db.get_value("Fiscal Year", fy, "year_end_date"),
+		"from_date": frappe.db.get_value("Fiscal Year", fy, "year_start_date"),
+		"to_date": frappe.db.get_value("Fiscal Year", fy, "year_end_date"),
+		"periodicity": "Yearly", "filter_based_on": "Fiscal Year", "presentation_currency": "INR",
+		"accumulated_values": 1, "selected_view": "Report",
+	}
+	print("== Profit and Loss Statement (ERPNext report)")
+	pl = run_report("Profit and Loss Statement", filters=json.dumps(filters, default=str))
+	for row in pl["result"]:
+		if isinstance(row, dict) and row.get("account_name") and flt(row.get("total")):
+			print(f"  {'  ' * int(row.get('indent') or 0)}{row['account_name']:<40} {flt(row['total']):>12,.2f}")
+	print("== Balance Sheet (ERPNext report)")
+	bs = run_report("Balance Sheet", filters=json.dumps(filters, default=str))
+	for row in bs["result"]:
+		if isinstance(row, dict) and row.get("account_name") and flt(row.get("total")) and int(row.get("indent") or 0) <= 1:
+			print(f"  {'  ' * int(row.get('indent') or 0)}{row['account_name']:<40} {flt(row['total']):>12,.2f}")
+	print("== Trial Balance (ERPNext report)")
+	tb = run_report("Trial Balance", filters=json.dumps({**filters, "show_zero_values": 0}, default=str))
+	for row in tb["result"]:
+		if isinstance(row, dict) and row.get("account") and not row.get("indent") and (row.get("debit") or row.get("credit")):
+			pass
+	total = [r for r in tb["result"] if isinstance(r, dict) and str(r.get("account", "")).strip("'") in ("Total",)]
+	last = tb["result"][-1]
+	print("  last row:", {k: last.get(k) for k in ("account", "opening_debit", "opening_credit", "debit", "credit", "closing_debit", "closing_credit")} if isinstance(last, dict) else last)
+
+	print("== Stock: ledger moves and balances")
+	for r in frappe.db.sql(
+		"""select voucher_type, voucher_no, item_code, warehouse, actual_qty, valuation_rate, stock_value_difference
+		from `tabStock Ledger Entry` where is_cancelled=0 order by creation, name""",
+		as_dict=True,
+	):
+		print(f"  {r.voucher_type:<15} {r.voucher_no:<18} {r.item_code:<11} {r.warehouse:<22} {r.actual_qty:>6} @ {r.valuation_rate:>9,.2f}  value {r.stock_value_difference:>11,.2f}")
+	for r in frappe.db.sql("select item_code, warehouse, actual_qty, stock_value from tabBin where actual_qty!=0 order by item_code", as_dict=True):
+		print(f"  BIN {r.item_code:<11} {r.warehouse:<22} qty {r.actual_qty:>6}  value {r.stock_value:>12,.2f}")
+	sv = frappe.db.sql("select sum(stock_value_difference) from `tabStock Ledger Entry` where is_cancelled=0")[0][0]
+	gl_stock = frappe.db.sql(
+		"""select sum(debit-credit) from `tabGL Entry` g join tabAccount a on a.name=g.account
+		where a.account_type='Stock' and g.is_cancelled=0 and g.company=%s""",
+		COMPANY,
+	)[0][0]
+	print(f"  stock value (ledger) {flt(sv):,.2f} vs stock accounts (GL) {flt(gl_stock):,.2f} match={abs(flt(sv) - flt(gl_stock)) < 0.01}")

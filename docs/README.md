@@ -15,6 +15,10 @@ This folder explains **what we are building, how it fits together, and why we ma
 | [09 – ERPNext practice, Session 2](09-erpnext-practice-buying-session-2.md) | The buying flow on the same test site: Material Request → RFQ → Supplier Quotations → Purchase Order → Purchase Receipt → Purchase Invoice → Payment, with the stock and accounting entries at each step |
 | [10 – ERPNext practice, Session 3](10-erpnext-practice-manufacturing-session-3.md) | Manufacturing and delivery on the same test site: BOM → Work Order → Material Transfer → Manufacture → Delivery Note → Sales Invoice (with e-Way Bill and e-Invoice in sandbox mode) → customer Payment, with the books at the end |
 | [11 – ERPNext practice, Session 4](11-erpnext-practice-accounting-session-4.md) | Reading the books after the whole story: Trial Balance, Profit and Loss, Balance Sheet, GSTR-3B and GSTR-1, with the expected numbers and how they tie together |
+| [12 – Status and handover](12-status-and-handover.md) | **Start here if you are taking over:** what is finished, the Lumen screens one by one, the end-to-end example, what is left module by module and how to build the next screen |
+| [13 – Context for Claude](13-context-for-claude.md) | The file to give Claude Code (or copy to `CLAUDE.md`) so it can resume the work: rules, layout, commands, patterns, traps |
+
+Also in this folder: [`design/lumen-screens/`](design/lumen-screens/), the 39 Lumen screen designs as one HTML file each (open in a browser). The browser test scripts are in [`tests/e2e/`](../tests/e2e/README.md).
 
 ## Words used in these documents
 

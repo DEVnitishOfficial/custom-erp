@@ -12,6 +12,7 @@
   ```
 - Branch name prefixes: `feat/` (new feature), `fix/` (bug fix), `docs/` (documentation only), `setup/` (dev setup and tooling).
 - After the pull request is merged: `git switch main && git pull`, then delete the branch with `git branch -d <name>`.
+- One exception so far: on 2026-12-17 the payments and buying branches (`feat/payments-receivables`, `feat/buying-orders`, `feat/buying-receipts`, `feat/buying-bills`, and backend `feat/buying-and-payments`) were merged straight into `main` with merge commits, without pull requests, as part of the handover. Their remote branches can be deleted. Neither repo protects `main` on GitHub yet, so nothing stops a direct push; turning on branch protection is worth doing.
 
 ## Commit messages
 
