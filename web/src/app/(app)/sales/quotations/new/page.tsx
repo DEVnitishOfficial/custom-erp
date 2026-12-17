@@ -1,7 +1,7 @@
 "use client";
 
 import { PageSkeleton, useSession } from "../../../app-frame";
-import { newRowKey } from "../../_transaction/use-transaction-draft";
+import { newRowKey } from "../../../_transaction/use-transaction-draft";
 import { QuotationForm } from "../quotation-form";
 
 /** Sales → Quotations → New quotation. Date and company come from the server session. */

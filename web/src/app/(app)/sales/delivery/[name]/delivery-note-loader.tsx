@@ -1,6 +1,6 @@
 "use client";
 
-import { DocumentLoader } from "../../_transaction/document-loader";
+import { DocumentLoader } from "../../../_transaction/document-loader";
 import { type DeliveryNoteDoc, DeliveryNoteForm } from "../delivery-note-form";
 
 export function DeliveryNoteLoader({ name }: { name: string }) {

@@ -15,7 +15,7 @@ import {
 } from "@/components/brand";
 import { formatDate } from "@/lib/format";
 
-import { htmlToLines, totalsRows } from "../_transaction/parts";
+import { htmlToLines, totalsRows } from "../../_transaction/parts";
 import type { SalesInvoiceDoc } from "./sales-invoice-form";
 
 /*

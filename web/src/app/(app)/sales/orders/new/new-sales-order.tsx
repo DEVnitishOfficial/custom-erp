@@ -8,7 +8,7 @@ import { Button, ErrorAlert, Page } from "@/components/brand";
 import { useMappedDoc } from "@/lib/queries";
 
 import { PageSkeleton, useSession } from "../../../app-frame";
-import { newRowKey } from "../../_transaction/use-transaction-draft";
+import { newRowKey } from "../../../_transaction/use-transaction-draft";
 import { type SalesOrderDoc, SalesOrderForm } from "../sales-order-form";
 
 const FROM_QUOTATION = "erpnext.selling.doctype.quotation.quotation.make_sales_order";

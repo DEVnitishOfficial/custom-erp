@@ -1,6 +1,6 @@
 "use client";
 
-import { DocumentLoader } from "../../_transaction/document-loader";
+import { DocumentLoader } from "../../../_transaction/document-loader";
 import { type SalesOrderDoc, SalesOrderForm } from "../sales-order-form";
 
 export function SalesOrderLoader({ name }: { name: string }) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { DocumentLoader } from "../../sales/_transaction/document-loader";
+import { DocumentLoader } from "../../_transaction/document-loader";
 import type { PaymentEntryDoc } from "../_payment/payment-card";
 import { PaymentView } from "./payment-view";
 

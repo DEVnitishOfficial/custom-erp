@@ -108,6 +108,25 @@ export function getSum(doctype: string, field: string, filters?: Filters, signal
   ).then((rows) => rows[0]?.total ?? 0);
 }
 
+/**
+ * Totals of one field per value of another, e.g. what is owed per supplier:
+ *   getSumsBy("Purchase Invoice", "outstanding_amount", "supplier", [["supplier", "in", names]])
+ *   → { "Apex Furniture Supplies": 60180, ... }
+ */
+export function getSumsBy(
+  doctype: string,
+  field: string,
+  groupBy: string,
+  filters?: Filters,
+  signal?: AbortSignal,
+): Promise<Record<string, number>> {
+  return frappeGet<Record<string, unknown>[]>(
+    "frappe.client.get_list",
+    { doctype, fields: [groupBy, { SUM: field, as: "total" }], filters, group_by: groupBy, limit_page_length: 0 },
+    { signal },
+  ).then((rows) => Object.fromEntries(rows.map((r) => [String(r[groupBy]), Number(r.total ?? 0)])));
+}
+
 /** One whole document with its child tables: frappe.client.get. */
 export function getDoc<T extends DocBase = DocBase>(doctype: string, name: string, signal?: AbortSignal): Promise<T> {
   return frappeGet<T>("frappe.client.get", { doctype, name }, { signal });

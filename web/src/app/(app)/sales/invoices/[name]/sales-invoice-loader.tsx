@@ -1,6 +1,6 @@
 "use client";
 
-import { DocumentLoader } from "../../_transaction/document-loader";
+import { DocumentLoader } from "../../../_transaction/document-loader";
 import { type SalesInvoiceDoc, SalesInvoiceForm } from "../sales-invoice-form";
 
 export function SalesInvoiceLoader({ name }: { name: string }) {

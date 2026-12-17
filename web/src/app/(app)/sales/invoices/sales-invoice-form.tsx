@@ -27,10 +27,10 @@ import {
 import { formatDate } from "@/lib/format";
 
 import { useSession } from "../../app-frame";
-import { useConfirm, useDocumentActions } from "../_transaction/document-actions";
-import { PartyCard, TransactionItems, TransactionSummary } from "../_transaction/parts";
-import { hasAnyRole, INVOICE_CANCEL_ROLES, INVOICE_ROLES } from "../_transaction/roles";
-import { type TransactionDoc, type TransactionItem, useTransactionDraft } from "../_transaction/use-transaction-draft";
+import { useConfirm, useDocumentActions } from "../../_transaction/document-actions";
+import { PartyCard, TransactionItems, TransactionSummary } from "../../_transaction/parts";
+import { hasAnyRole, INVOICE_CANCEL_ROLES, INVOICE_ROLES } from "../../_transaction/roles";
+import { type TransactionDoc, type TransactionItem, useTransactionDraft } from "../../_transaction/use-transaction-draft";
 import { BalanceCard, ComplianceCard, DownloadPdfButton, InvoicePaper } from "./invoice-view";
 
 /*

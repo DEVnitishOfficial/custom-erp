@@ -1,6 +1,6 @@
 "use client";
 
-import { DocumentLoader } from "../../_transaction/document-loader";
+import { DocumentLoader } from "../../../_transaction/document-loader";
 import { type QuotationDoc, QuotationForm } from "../quotation-form";
 
 export function QuotationLoader({ name }: { name: string }) {

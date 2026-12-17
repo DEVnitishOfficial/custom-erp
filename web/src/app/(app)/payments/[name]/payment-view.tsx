@@ -23,8 +23,8 @@ import { formatDate } from "@/lib/format";
 import { useCancelDoc } from "@/lib/queries";
 
 import { useSession } from "../../app-frame";
-import { useConfirm } from "../../sales/_transaction/document-actions";
-import { hasAnyRole } from "../../sales/_transaction/roles";
+import { useConfirm } from "../../_transaction/document-actions";
+import { hasAnyRole } from "../../_transaction/roles";
 import type { PaymentEntryDoc } from "../_payment/payment-card";
 import { PAY, PAYMENT_ROLES, RECEIVE } from "../_payment/sides";
 

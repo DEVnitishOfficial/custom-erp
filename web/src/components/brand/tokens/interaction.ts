@@ -39,9 +39,11 @@ export const controlSize = {
 export const layer = {
   sticky: "z-10", // sticky table headers, the action bar under a form
   sidebar: "z-20",
-  dropdown: "z-30", // menus, popovers, selects, date pickers
   overlay: "z-40", // dialog and side-panel backdrops
   modal: "z-50",
+  // Menus, popovers, selects, date pickers: above dialogs, because they also open from
+  // fields inside a dialog (a search field in "Add supplier"). They close on any click outside.
+  dropdown: "z-[55]",
   toast: "z-[60]",
   tooltip: "z-[70]",
 } as const;

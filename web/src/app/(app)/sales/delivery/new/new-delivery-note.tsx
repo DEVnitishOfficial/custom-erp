@@ -8,7 +8,7 @@ import { Button, ErrorAlert, Page } from "@/components/brand";
 import { useMappedDoc } from "@/lib/queries";
 
 import { PageSkeleton, useSession } from "../../../app-frame";
-import { newRowKey } from "../../_transaction/use-transaction-draft";
+import { newRowKey } from "../../../_transaction/use-transaction-draft";
 import { type DeliveryNoteDoc, DeliveryNoteForm } from "../delivery-note-form";
 
 const FROM_ORDER = "erpnext.selling.doctype.sales_order.sales_order.make_delivery_note";

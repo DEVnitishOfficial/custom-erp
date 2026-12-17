@@ -24,8 +24,11 @@ import { newRowKey, type TransactionDoc, type TransactionItem } from "./use-tran
 
 /* ── Items ──────────────────────────────────────────────────────────────── */
 
+export const SALES_ITEMS = { is_sales_item: 1, disabled: 0 };
+export const PURCHASE_ITEMS = { is_purchase_item: 1, disabled: 0 };
+
 /**
- * The Items table of a sales document. Picking an item or changing the qty asks
+ * The Items table of a sales or buying document. Picking an item or changing the qty asks
  * ERPNext to recalculate; picking a new item clears the row, so ERPNext fills its
  * name, UOM, price and GST rate again. Amounts are ERPNext's.
  */
@@ -34,12 +37,15 @@ export function TransactionItems({
   readOnly,
   onRowsChange,
   showStock = false,
+  itemFilters = SALES_ITEMS,
 }: {
   doc: TransactionDoc;
   readOnly: boolean;
   onRowsChange: (rows: TransactionItem[]) => void;
   /** Delivery: "In stock 48" under the quantity (ERPNext's actual_qty in the row's warehouse). */
   showStock?: boolean;
+  /** Which items can be picked: SALES_ITEMS (default) or PURCHASE_ITEMS. */
+  itemFilters?: Record<string, unknown>;
 }) {
   return (
     <ItemsTable<TransactionItem>
@@ -70,7 +76,7 @@ export function TransactionItems({
               <div className="space-y-1">
                 <LinkField
                   doctype="Item"
-                  filters={{ is_sales_item: 1, disabled: 0 }}
+                  filters={itemFilters}
                   aria-label={c.label}
                   value={r.item_code}
                   valueLabel={r.item_name ? `${r.item_name} (${r.item_code})` : undefined}
@@ -228,15 +234,30 @@ export function TransactionSummary({
   );
 }
 
-/* ── Customer card ──────────────────────────────────────────────────────── */
+/* ── Party card ─────────────────────────────────────────────────────────── */
 
-/** Who the document is for, and the GST details ERPNext and India Compliance picked. */
-export function PartyCard({ doc, name }: { doc: TransactionDoc; name: string | null | undefined }) {
+/**
+ * Who the document is for (customer) or from (supplier), and the GST details ERPNext
+ * and India Compliance picked. A supplier's GSTIN is `supplier_gstin`; a customer's,
+ * the billing address's.
+ */
+export function PartyCard({
+  doc,
+  name,
+  kind = "customer",
+}: {
+  doc: TransactionDoc;
+  name: string | null | undefined;
+  kind?: "customer" | "supplier";
+}) {
   if (!name) return null;
   const address = typeof doc.address_display === "string" ? htmlToLines(doc.address_display) : null;
+  const supplier = kind === "supplier";
+  const title = (supplier ? doc.supplier_name : doc.customer_name) as string | undefined;
+  const gstin = (supplier ? doc.supplier_gstin : doc.billing_address_gstin) as string | null | undefined;
   return (
     <Card>
-      <CardHeader title={(doc.customer_name as string | undefined) ?? name} description="Customer" />
+      <CardHeader title={title ?? name} description={supplier ? "Supplier" : "Customer"} />
       <CardBody>
         <DescriptionList
           className="grid-cols-1"
@@ -244,14 +265,14 @@ export function PartyCard({ doc, name }: { doc: TransactionDoc; name: string | n
             ...(address
               ? [
                   {
-                    label: "Billing address",
+                    label: supplier ? "Address" : "Billing address",
                     value: <span className="whitespace-pre-line font-normal">{address}</span>,
                   },
                 ]
               : []),
             {
               label: "GSTIN",
-              value: doc.billing_address_gstin || "Unregistered",
+              value: gstin || "Unregistered",
             },
             { label: "Place of supply", value: doc.place_of_supply || "–" },
           ]}
