@@ -308,7 +308,7 @@ None right now. "How screens are built" was decided on 2026-12-16: see [D21](#d2
 
 ## D27 – Payments are built by ERPNext from the invoices they settle
 
-**Date:** 2026-12-17 · **Status:** decided
+**Date:** 2026-12-16 · **Status:** decided
 
 - **Decision:**
   - One backend API, `custom_erp_backend.api.payment.prepare_payment`, builds a Payment Entry from the user's allocations: ERPNext's `get_payment_entry` for the first invoice (party, accounts, payment type), `get_reference_details` for every invoice, the mode of payment's account, and `set_amounts` for the totals. Nothing is saved; the screen then saves and submits it with `frappe.client`.
@@ -322,7 +322,7 @@ None right now. "How screens are built" was decided on 2026-12-16: see [D21](#d2
 
 ## D28 – One set of document parts for selling and buying
 
-**Date:** 2026-12-17 · **Status:** decided
+**Date:** 2026-12-16 · **Status:** decided
 
 - **Decision:** the shared form and list parts (`use-transaction-draft`, `transaction-list`, `document-loader`, `document-actions`, `parts`, `roles`) moved from `src/app/(app)/sales/_transaction/` to `src/app/(app)/_transaction/`. Buying documents use them with small switches: `PartyCard kind="supplier"`, `TransactionItems itemFilters={PURCHASE_ITEMS}`, `TransactionList partyNameField="supplier_name"`. The backend's `prepare` takes the party type from the DocType.
 - **Why:** ERPNext's selling and buying documents share their controllers (items, taxes, totals, Draft → Submit → Cancel), so the screens can share theirs; one fix (like the NumberField one) then helps every document.
@@ -331,7 +331,7 @@ None right now. "How screens are built" was decided on 2026-12-16: see [D21](#d2
 
 ## D29 – Goods receipts follow what standard permissions allow
 
-**Date:** 2026-12-17 · **Status:** decided
+**Date:** 2026-12-16 · **Status:** decided
 
 - **Decision:** "Receive goods", "New receipt" and the receipt form's actions show only for **Purchase User** (`RECEIPT_ROLES` in `_transaction/roles.ts`).
 - **Why:** ERPNext's DocPerm lets Stock User and Stock Manager create Purchase Receipts, but making one from an order (or picking a supplier) reads the supplier's Address. Standard Address permissions give those roles access only to addresses they created, so the call fails with "does not have access to this document: Address …", in Desk as well. Showing a button that always fails would be worse than not showing it.
@@ -339,3 +339,21 @@ None right now. "How screens are built" was decided on 2026-12-16: see [D21](#d2
   - **Changing Address permissions in our app's fixtures:** Phase 1 keeps standard ERPNext. It is a per-client choice.
   - **Reading the address with elevated rights in our backend:** it would bypass a permission the client may want.
 - **For a client whose storekeepers receive goods:** give Stock User read on Address in Role Permissions Manager, then add "Stock User" to `RECEIPT_ROLES`.
+
+## D30 – Bills are made from receipts; TDS is India Compliance's
+
+**Date:** 2026-12-16 · **Status:** decided
+
+- **Decision:**
+  - A purchase bill is made from a goods receipt (or, for services, from the order) with ERPNext's mappers, so each row stays linked and the order and receipt show what is billed.
+  - TDS is never calculated in our code. The backend `prepare` runs India Compliance's TDS step, and the screen shows what it returns: the "Deduct" tax row and `tax_withholding_entries`.
+  - The bill's supplier invoice no. and date are required in our form.
+  - "Create bill" shows only to the accounts roles, and on an order only to users who also have a purchase role.
+- **Why:**
+  - ERPNext gives Purchase Invoice to Accounts User and Accounts Manager. Accounts User can read Purchase Receipt but not Purchase Order, so accountants bill from receipts; that is also the usual three-way match (order, receipt, bill).
+  - TDS rules (sections, thresholds, cumulative limits, lower deduction certificates) change and belong to India Compliance, which is updated with the law.
+  - Without the supplier's invoice number and date, GST input credit can't be matched to GSTR-2B.
+- **Rejected:**
+  - **Our own TDS calculation in the browser:** it would drift from what ERPNext posts.
+  - **Giving Accounts User read on Purchase Order in fixtures:** Phase 1 keeps standard permissions; a client can do it in Role Permissions Manager.
+

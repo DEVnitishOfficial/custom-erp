@@ -31,10 +31,12 @@ web/
 │   │   │   ├── buying/
 │   │   │   │   ├── suppliers/    Suppliers list (GSTIN, TDS, payable) + add dialog
 │   │   │   │   ├── orders/       purchase orders: list, new/, [name]/, the order form
-│   │   │   │   └── receipts/     expected goods + goods receipts: list, new/ (?order=), [name]/, the receipt form
+│   │   │   │   ├── receipts/     expected goods + goods receipts: list, new/ (?order=), [name]/, the receipt form
+│   │   │   │   └── bills/        purchase bills with TDS: list, new/ (?receipt= or ?order=), [name]/, the bill form
 │   │   │   ├── _transaction/     shared by every sales and buying document: list page, loader, draft hook, actions, items, summary, roles
 │   │   │   ├── payments/
 │   │   │   │   ├── receivables/  what customers owe + receive a payment (?invoice= from "Record payment")
+│   │   │   │   ├── payables/     what we owe suppliers + pay a supplier (?bill= from "Pay supplier")
 │   │   │   │   ├── [name]/       one payment: details, allocation, cancel
 │   │   │   │   └── _payment/     shared by Receivables and Payables: the payment form, the payments list, sides
 │   │   │   └── [...slug]/        placeholder for every menu page without a screen yet
@@ -402,8 +404,18 @@ The shared parts are in `src/app/(app)/_transaction/`, used by selling and buyin
 - Items: Ordered (still expected from the order: its quantity minus what other receipts brought), **Accepted** (`qty`), **Rejected** (`rejected_qty`) and Complete or Partial. ERPNext requires received = accepted + rejected, and fills `received_qty` only when it is empty, so the form sets it on every change, as Desk's script does. Prices come from the order; the amounts are in the summary.
 - **Confirm receipt** submits it: accepted goods go into the warehouse, rejected goods into the rejected warehouse, and the order's Received % goes up (ERPNext counts rejected goods as received). **Cancel receipt** reverses it.
 - Only **Purchase User** makes receipts here. ERPNext also lets Stock User and Stock Manager create them, but making one reads the supplier's Address, which those roles can only read for addresses they own, so it fails for them in Desk too. See [D29](06-decisions.md#d29--goods-receipts-follow-what-standard-permissions-allow).
+- **Create bill** (top right) on a submitted receipt that is not fully billed, for the accounts roles. Accounts users can open receipts but not orders, so for them the Ordered column is empty (`ORDER_READ_ROLES`).
 
-### Payments: Receivables
+**Bills** (Purchase Invoice, `buying/bills/`, Lumen screen 24):
+- `/buying/bills`: tabs All, Draft, Unpaid, Overdue, Paid, Cancelled; columns Bill, Supplier, Supplier no., Date, Due, TDS, Net payable, To pay, Status.
+- A bill is usually made from a goods receipt (`/buying/bills/new?receipt=NAME`, ERPNext's `purchase_receipt.make_purchase_invoice`) or, for services that have no receipt, from the order (`?order=NAME`, `purchase_order.make_purchase_invoice`). The supplier is then locked.
+- Fields: supplier, **supplier invoice no.** (`bill_no`) and **bill date** (`bill_date`), both required here because the GST input credit needs them; posting date (another date than today sets `set_posting_time`); due date.
+- **TDS while you type:** the backend `prepare` runs India Compliance's TDS calculation on every change. The **TDS** card shows the section, rate, tax base and amount (`tax_withholding_entries`), or why there is none (the supplier has no section, or this year's bills are still below the threshold). The summary reads Invoice value → GST → Gross invoice → TDS → **Net payable**; the TDS is ERPNext's "Deduct" tax row on the TDS Payable account.
+- **Submit bill** posts the purchase, GST input and TDS. A submitted bill shows **To pay** with **Pay supplier** (opens Payables with the bill allocated) and **Cancel bill**.
+- Accounts User and Accounts Manager make bills; Purchase User only reads them. Accounts User can read receipts but not orders, so with standard permissions accountants bill from receipts; "Create bill" on an order shows only to someone with both a purchase and an accounts role. See [D30](06-decisions.md#d30--bills-are-made-from-receipts-tds-is-india-compliances).
+- ERPNext counts service rows as "to receive" too: an order for services stays **To Receive** after it is billed, until it is received or closed.
+
+### Payments: Receivables and Payables
 
 `src/app/(app)/payments/` (Lumen screen 18). Menu: Payments → Receivables, Payables (accounts roles; ERPNext gives Payment Entry to Accounts User and Accounts Manager). Decision: [D27](06-decisions.md#d27--payments-are-built-by-erpnext-from-the-invoices-they-settle).
 
@@ -412,6 +424,7 @@ The shared parts are in `src/app/(app)/_transaction/`, used by selling and buyin
 - **Save payment**: `preparePayment` (our backend builds the Payment Entry with ERPNext's `get_payment_entry`), then `saveDoc` and `submitDoc`. The invoices' outstanding amounts and statuses (Paid, Partly Paid) are ERPNext's, refreshed after the save.
 - **"Record payment"** on a submitted invoice with a balance opens `/payments/receivables?invoice=NAME`: the customer is chosen and that invoice is allocated in full.
 - **Payments received**: the list of "Receive" payments; a click opens `/payments/NAME` with the details, the invoices it settled and **Cancel payment** (the invoices are open again).
+- **Payables** (`/payments/payables`, Lumen screen 25) is the same page for the other side (`PAY` in `_payment/sides.ts`): totals Payables (open bills' `outstanding_amount`, net of TDS), Due this week (due in 7 days or overdue) and TDS held (`taxes_and_charges_deducted` of submitted bills); **Pay supplier** against the supplier's open bills; **Payments made**. "Pay supplier" on a bill opens `?bill=NAME`.
 
 ### Low-level helpers
 
@@ -499,5 +512,6 @@ The dev server (`npm run dev`) starts by itself in the `web` container. To see i
 - Payments, step 1: Receivables (totals, receive a payment against several invoices, record payment from an invoice, cancel a payment).
 - Buying, step 1: Suppliers (GSTIN, TDS, payable, add) and Purchase Orders (supplier GST, required-by date, progress, hold, close, cancel).
 - Buying, step 2: Goods receipt (expected goods, accepted and rejected quantities, rejected warehouse, cancel).
-- Next: purchase bills with TDS, payables.
+- Buying, step 3: Bills with TDS (from a receipt, an order or blank; TDS shown while typing) and Payables (pay suppliers against bills).
+- Not built in Phase 1 screens yet: Requisitions (Material Request), Buying overview, Inventory, GST and TDS returns, reports. The menu shows them as placeholders.
 - Screens are built the hybrid way: key screens hand-designed, the rest drawn from ERPNext's form definitions. See [D21](06-decisions.md#d21--screens-are-built-the-hybrid-way).

@@ -186,14 +186,13 @@ function taxLabel(template: string): string {
 
 /* ── Summary ────────────────────────────────────────────────────────────── */
 
-/** Net total, each tax, rounding and the grand total, as ERPNext calculated them. */
 /** Subtotal, each tax row, rounding, total, in words: as ERPNext calculated them. */
 export function totalsRows(doc: TransactionDoc, subtotalLabel = "Subtotal"): TotalsRow[] {
   return [
     { label: subtotalLabel, value: doc.net_total ?? 0 },
     ...(doc.taxes ?? []).map((t) => ({
       label: `${t.description ?? t.account_head}${t.rate ? ` ${t.rate}%` : ""}`,
-      value: t.tax_amount ?? 0,
+      value: (t.add_deduct_tax === "Deduct" ? -1 : 1) * (t.tax_amount ?? 0),
       muted: true,
     })),
     ...(doc.rounding_adjustment ? [{ label: "Rounding", value: doc.rounding_adjustment, muted: true }] : []),
@@ -212,14 +211,16 @@ export function TransactionSummary({
   prepareError,
   actions,
   note,
+  rows = totalsRows(doc),
 }: {
   doc: TransactionDoc;
   preparing: boolean;
   prepareError: unknown;
   actions?: ReactNode;
   note?: ReactNode;
+  /** Other lines than the default subtotal, taxes and total (a purchase bill shows TDS apart). */
+  rows?: TotalsRow[];
 }) {
-  const rows = totalsRows(doc);
 
   return (
     <Card>

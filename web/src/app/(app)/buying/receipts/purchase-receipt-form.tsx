@@ -31,7 +31,7 @@ import { docKeys } from "@/lib/queries";
 
 import { useConfirm, useDocumentActions } from "../../_transaction/document-actions";
 import { ItemLabel, PartyCard, PURCHASE_ITEMS, TransactionSummary } from "../../_transaction/parts";
-import { hasAnyRole, RECEIPT_ROLES } from "../../_transaction/roles";
+import { hasAnyRole, ORDER_READ_ROLES, RECEIPT_ROLES } from "../../_transaction/roles";
 import {
   newRowKey,
   type TransactionDoc,
@@ -95,10 +95,13 @@ export function PurchaseReceiptForm({
   const orders = sourceOrders(doc.items);
 
   // The orders' rows: how much was ordered and received before, for "Ordered" and the row status.
+  // Accounts users can open receipts (to bill them) but not orders: they see no "Ordered".
+  const canReadOrders = hasAnyRole(session, ORDER_READ_ROLES);
   const orderDocs = useQueries({
     queries: orders.map((name) => ({
       queryKey: docKeys.one("Purchase Order", name),
       queryFn: ({ signal }: { signal: AbortSignal }) => getDoc<OrderDoc>("Purchase Order", name, signal),
+      enabled: canReadOrders,
     })),
     combine: (results) => results.flatMap((r) => r.data?.items ?? []),
   });

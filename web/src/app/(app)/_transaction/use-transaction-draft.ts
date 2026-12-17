@@ -33,6 +33,8 @@ export type TaxRow = {
   rate?: number;
   tax_amount?: number;
   account_head?: string;
+  /** Buying taxes: "Deduct" for TDS, which lowers what is paid to the supplier. */
+  add_deduct_tax?: "Add" | "Deduct";
 };
 
 export type TransactionDoc = DocBase & {
