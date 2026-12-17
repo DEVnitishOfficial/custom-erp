@@ -14,8 +14,14 @@ export const INVOICE_CANCEL_ROLES = ["Accounts Manager"];
 export const SUPPLIER_CREATE_ROLES = ["Purchase Master Manager"];
 /** Purchase Order: create, submit, cancel. */
 export const PURCHASE_ROLES = ["Purchase User", "Purchase Manager"];
-/** Purchase Receipt (goods receipt): create, submit, cancel. Accounts User only reads it. */
-export const RECEIPT_ROLES = ["Purchase User", "Stock User", "Stock Manager"];
+/**
+ * Purchase Receipt (goods receipt): create, submit, cancel. ERPNext also gives these to
+ * Stock User and Stock Manager, but they can't read the supplier's Address (only their
+ * own), which making a receipt needs, so with standard permissions only Purchase User
+ * can make one (in Desk too). A client whose storekeepers receive goods gives Stock
+ * User read on Address in Role Permissions, then adds it here.
+ */
+export const RECEIPT_ROLES = ["Purchase User"];
 /** Purchase Invoice (bill): create, submit and cancel are the accounts roles'; Purchase User only reads it. */
 export const BILL_ROLES = ["Accounts User", "Accounts Manager"];
 

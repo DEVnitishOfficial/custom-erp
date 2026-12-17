@@ -328,3 +328,14 @@ None right now. "How screens are built" was decided on 2026-12-16: see [D21](#d2
 - **Why:** ERPNext's selling and buying documents share their controllers (items, taxes, totals, Draft → Submit → Cancel), so the screens can share theirs; one fix (like the NumberField one) then helps every document.
 - **Rejected:** a copy of the parts under `buying/`: two versions to keep in step, for a difference of a few field names.
 - **Also fixed with it:** search lists, selects and date pickers inside a dialog opened under the dialog (the `dropdown` layer was below `modal`). `dropdown` is now above `modal` in `tokens/interaction.ts`.
+
+## D29 – Goods receipts follow what standard permissions allow
+
+**Date:** 2026-12-17 · **Status:** decided
+
+- **Decision:** "Receive goods", "New receipt" and the receipt form's actions show only for **Purchase User** (`RECEIPT_ROLES` in `_transaction/roles.ts`).
+- **Why:** ERPNext's DocPerm lets Stock User and Stock Manager create Purchase Receipts, but making one from an order (or picking a supplier) reads the supplier's Address. Standard Address permissions give those roles access only to addresses they created, so the call fails with "does not have access to this document: Address …", in Desk as well. Showing a button that always fails would be worse than not showing it.
+- **Rejected:**
+  - **Changing Address permissions in our app's fixtures:** Phase 1 keeps standard ERPNext. It is a per-client choice.
+  - **Reading the address with elevated rights in our backend:** it would bypass a permission the client may want.
+- **For a client whose storekeepers receive goods:** give Stock User read on Address in Role Permissions Manager, then add "Stock User" to `RECEIPT_ROLES`.
