@@ -18,7 +18,7 @@ To work on this with Claude Code, start a session with [13 – Context for Claud
 | **Repos** | `Tyloones-Development/custom-erp` (Next.js `web/`, dev container, docs) and `Tyloones-Development/custom-erp-backend` (our Frappe app `custom_erp_backend`). See [02 – Architecture](02-architecture.md). |
 | **`main`** | Everything is merged. custom-erp `main` is at `39dd02e` (plus this handover), custom-erp-backend `main` at `7ad5b30`. No work is waiting on a branch; the old remote branches are merged and can be deleted. |
 | **Versions** | Frappe v16.65.0, ERPNext v16.63.0, India Compliance v16.12.0, Next.js 16.5.1, Node 24.24.0 (pinned; see [03](03-dev-environment.md#pinned-versions)). |
-| **Phase** | Phase 1 (order to cash and procure to pay with TDS). The **transaction screens are done**, and Inventory since 2026-12-19. Compliance, reports, dashboards, onboarding and deployment are not. |
+| **Phase** | Phase 1 (order to cash and procure to pay with TDS). The **transaction screens are done**, and Inventory and Reports since 2026-12-19. Compliance, dashboards, onboarding and deployment are not. |
 | **Tests** | No automated tests run in CI yet. Browser scripts used to check every screen are in [`tests/e2e/`](../tests/e2e/README.md). |
 | **Deployment** | Not started. Runs only in the local dev container. |
 
@@ -103,7 +103,7 @@ The design is **Lumen**: 39 screens. They are saved in [`docs/design/lumen-scree
 | 32 | GST reconciliation | none | Later phase (needs GSTR-2B data) |
 | 33 | TDS | `/tds` | Not built (placeholder page) |
 | 34 | WhatsApp | none | End of Phase 1 |
-| 35 | Reports | `/reports` | Not built (placeholder page) |
+| 35 | Reports | `/reports` | Done (financial and ageing reports, CSV export). Sales, purchase, GST and TDS cards come with their modules. |
 | 36–38 | Organisation settings, Users and roles, Integrations | `/settings` | Not built (placeholder page). Desk covers these for now. |
 | 39 | Tally import | none | Later phase |
 
@@ -149,10 +149,10 @@ How it works: [05](05-frontend.md#inventory-items-warehouses-stock-ledger), [D31
 - **Stock Entry** (Material Receipt, Issue, Transfer) and Stock Reconciliation. No Lumen design.
 - **Reorder levels set on a warehouse group** don't count for "Low stock" yet.
 
-### 2. Reports: Trial Balance, P&L, Balance Sheet (Lumen 35)
-- **Build:** `/reports` as a hub, each report through `frappe.desk.query_report.run` with company, fiscal year and dates as filters, shown with DataTable. ERPNext's report names: "Trial Balance", "Profit and Loss Statement", "Balance Sheet", "General Ledger", "Accounts Receivable", "Accounts Payable".
-- **Roles:** Accounts User / Accounts Manager. Check each report's roles in Desk ("Report" DocType).
-- **Done when:** the numbers match Desk's reports for the end-to-end example (see the results above).
+### 2. Reports: Trial Balance, P&L, Balance Sheet (Lumen 35): done 2026-12-19
+How it works: [05](05-frontend.md#reports), [D32](06-decisions.md#d32--reports-are-erpnexts-own-shown-in-our-design). Checked against the GL Entry and invoice tables for the end-to-end example (`zz_e2e.unpaid`, `zz_e2e.books`, `reports.mjs`). Still open in this module:
+- **Sales and purchase analysis** (Lumen's Sales and Purchase cards and the "Sales vs period" chart): with the overviews, item 5.
+- **Cost centre, project and currency filters,** and printing a statement as PDF: Desk for now.
 
 ### 3. GST and TDS (Lumen 29–31, 33)
 - **Set up first:** GST Settings with e-invoice and e-way bill on, in **sandbox mode**; a company GSTIN that India Compliance's sandbox accepts (see their docs). The practice in [docs/10](10-erpnext-practice-manufacturing-session-3.md#8-e-way-bill-and-e-invoice-sandbox-mode) did this in Desk.

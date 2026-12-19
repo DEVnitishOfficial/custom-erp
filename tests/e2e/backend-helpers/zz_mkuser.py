@@ -14,6 +14,7 @@ USERS = {
 	"mfg.e2e@example.com": ("Factory", "Tester", ["Manufacturing Manager", "Manufacturing User", "Stock User"]),
 	"item.e2e@example.com": ("Item", "Manager", ["Item Manager"]),
 	"stockmgr.e2e@example.com": ("Stock", "Manager", ["Stock Manager"]),
+	"audit.e2e@example.com": ("Books", "Auditor", ["Auditor"]),
 	"itemplus.e2e@example.com": ("Item", "Pricing", ["Item Manager", "Sales Master Manager", "Accounts User"]),
 }
 PASSWORD = "Sales-Test-2026!"

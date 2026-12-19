@@ -25,8 +25,9 @@ import { downloadCsv } from "@/lib/csv";
 import { formatDate, fromISODate, toISODate } from "@/lib/format";
 import { useReport } from "@/lib/queries";
 
+import { voucherHref } from "../../_transaction/vouchers";
 import { PageSkeleton, useSession } from "../../app-frame";
-import { formatQty, voucherHref } from "../_stock/stock";
+import { formatQty } from "../_stock/stock";
 
 /*
  * Inventory → Stock ledger (Lumen screen 28): every stock movement, from ERPNext's

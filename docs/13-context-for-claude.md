@@ -15,7 +15,7 @@ To load it in every session, copy it to `CLAUDE.md` at the repo root on your own
 - **What:** Tyloones' own product on **ERPNext v16**, used **headless**. A new **Next.js** frontend shows ERPNext's documents in the **Lumen** design (39 screens, in `docs/design/lumen-screens/`).
 - **Phase 1:** order to cash (quote → order → delivery → invoice → e-invoice / e-way bill → payment → GSTR-1) and procure to pay (requisition → PO → receipt → bill with TDS → payment), for Indian GST through **India Compliance**. WhatsApp at the end.
 - **Phase 2:** manufacturing (BOM → work order → finished goods → costing).
-- **Status (2026-12-19):** the selling, buying, payment and inventory (items, warehouses, stock ledger) screens are done. Reports, GST/TDS, requisitions, dashboards, onboarding, tests in CI and deployment are not. Full list and per-module plans: `docs/12-status-and-handover.md`.
+- **Status (2026-12-19):** the selling, buying, payment, inventory (items, warehouses, stock ledger) and report (P&L, balance sheet, trial balance, general ledger, ageing) screens are done. GST/TDS, requisitions, dashboards, onboarding, tests in CI and deployment are not. Full list and per-module plans: `docs/12-status-and-handover.md`.
 
 ## Hard rules
 
@@ -56,7 +56,8 @@ custom-erp/                               this repo (Tyloones-Development/custom
 │           ├── sales/                    customers, quotations, orders, delivery, invoices
 │           ├── buying/                   suppliers, orders, receipts, bills
 │           ├── payments/                 receivables, payables, [name], _payment/
-│           └── stock/                    items, warehouses, ledger, _stock/
+│           ├── stock/                    items, warehouses, ledger, _stock/
+│           └── reports/                  hub, one folder per report, _reports/ (list of reports, shared parts)
 ├── tests/e2e/                            Playwright reference scripts + backend helpers (test users, example data)
 └── docs/                                 01–13 (this file is 13)
 ```
@@ -91,7 +92,7 @@ Browser checks: `tests/e2e/README.md` (Playwright in a throwaway container on th
 - **Document with items** (any sales or buying DocType): a list page from `_transaction/transaction-list.tsx`, `new/` and `[name]/` showing one form; the form uses `useTransactionDraft` (calls `prepare` 400 ms after a change), `TransactionItems`, `TransactionSummary`, `PartyCard`, `useDocumentActions`. Example: `buying/orders/`.
 - **Next document in a chain:** a button links to `/…/new?<source>=NAME`; the new page calls `useMappedDoc("<erpnext mapper path>", name)`; nothing saves until the user saves. Example: `sales/orders/new` with `?quotation=`.
 - **Payments:** `payments/_payment/payment-card.tsx` with a side config (`_payment/sides.ts`).
-- **Reports:** `useReport("<ERPNext report>", filters)` in `lib/queries.ts` (`frappe.desk.query_report.run`). Example: `stock/ledger/`. Filter formats are the report's own: in v16 many take lists (`item_code: ["X"]`), and a plain text value fails.
+- **Reports:** `useReport("<ERPNext report>", filters)` in `lib/queries.ts` (`frappe.desk.query_report.run`). Examples: `reports/` (frame, period filter and account cells in `reports/_reports/`; add a report to `reports.ts`), `stock/ledger/`. Filter formats are the report's own: in v16 many take lists (`item_code: ["X"]`), and a plain text value fails.
 - **Placeholders:** a real page at a menu path replaces the `[...slug]` placeholder automatically.
 
 ## Traps
@@ -105,7 +106,8 @@ Browser checks: `tests/e2e/README.md` (Playwright in a throwaway container on th
   - Accounts User can't read Purchase Orders,
   - stock roles can't create Purchase Receipts (supplier address permission),
   - only Item Manager creates items and warehouses, and it can't read stock; Stock Manager can't read the Stock Ledger report.
-  Decisions D26, D29, D30 and D31 explain each.
+  - Purchase User can't run the Accounts Payable report, although the report lists that role (it reads Journal Entry).
+  Decisions D26, D29, D30, D31 and D32 explain each.
 - `next dev` compiles a route on its first request (up to 30 s); warm routes before browser tests.
 - Next.js 16.5 writes `AGENTS.md` on `next dev` unless `agentRules: false` (already set in `next.config.ts`).
 

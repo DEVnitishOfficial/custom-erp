@@ -24,6 +24,8 @@ type DataColumn<T> = {
   sortable?: boolean;
   /** Hide on small screens (below md). */
   hideOnMobile?: boolean;
+  /** Keep the column in view while the others scroll sideways. For the first column of a wide table. */
+  pinned?: boolean;
   className?: string;
 };
 
@@ -156,6 +158,7 @@ function DataTable<T>({
                       alignClass[col.align ?? "left"],
                       col.width,
                       col.hideOnMobile && "hidden md:table-cell",
+                      col.pinned && "sticky left-0 bg-surface-raised",
                     )}
                   >
                     {col.sortable && onSortChange ? (
@@ -259,6 +262,7 @@ function DataTable<T>({
                           "whitespace-nowrap px-4 text-ink",
                           alignClass[col.align ?? "left"],
                           col.hideOnMobile && "hidden md:table-cell",
+                          col.pinned && "sticky left-0 bg-surface",
                           col.className,
                         )}
                       >

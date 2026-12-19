@@ -4,12 +4,13 @@ setup: masters for the example (raw materials, a finished Study Table, its BOM).
 manufacture: Work Order -> Material Transfer for Manufacture -> Manufacture, as mfg.e2e.
 report: what the whole cycle posted (GL by account, trial balance check, P&L, stock).
 transfer, reorder, stock_balance: for the inventory check (stock.mjs).
+unpaid, books: for the reports check (reports.mjs).
 """
 
 import json
 
 import frappe
-from frappe.utils import flt
+from frappe.utils import add_days, flt, today
 
 # The site's default company (made by the setup wizard), whatever it is called.
 COMPANY = frappe.defaults.get_global_default("company")
@@ -243,3 +244,68 @@ def stock_balance():
 		bin_qty, bin_val = frappe.db.get_value("Bin", {"item_code": r["item_code"], "warehouse": r["warehouse"]}, ["actual_qty", "stock_value"]) or (0, 0)
 		ok = abs(flt(r["bal_qty"]) - flt(bin_qty)) < 0.001 and abs(flt(r["bal_val"]) - flt(bin_val)) < 0.01
 		print(f"  {r['item_code']:<11} {r['warehouse']:<22} report {flt(r['bal_qty']):>6} {flt(r['bal_val']):>12,.2f}   bin {flt(bin_qty):>6} {flt(bin_val):>12,.2f}   match={ok}")
+
+
+def unpaid():
+	"""Reports check: unpaid invoices and bills of different ages, as acct.e2e (zz_mkuser.drop removes them).
+	Days past due: -10 (not due yet), 20, 75 and 200; the 20 days late invoice is partly paid."""
+	from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
+
+	frappe.set_user("acct.e2e@example.com")
+	customer = frappe.get_all("Sales Invoice", filters={"docstatus": 1}, pluck="customer", limit=1)[0]
+	supplier = frappe.get_all("Purchase Receipt", filters={"docstatus": 1}, pluck="supplier", limit=1)[0]
+	for late, rate in ((-10, 1000), (20, 2000), (75, 3000), (200, 4000)):
+		due = add_days(today(), -late)
+		posted = add_days(due, -15)
+		for doctype, party, item in (("Sales Invoice", customer, FG), ("Purchase Invoice", supplier, "WOOD-TOP")):
+			doc = frappe.get_doc(
+				{
+					"doctype": doctype,
+					"company": COMPANY,
+					"customer" if doctype == "Sales Invoice" else "supplier": party,
+					"set_posting_time": 1,
+					"posting_date": posted,
+					"due_date": due,
+					"bill_no": f"ZZ-{late}",
+					"bill_date": posted,
+					"items": [{"item_code": item, "qty": 1, "rate": rate}],
+				}
+			)
+			doc.insert()
+			doc.submit()
+			print(doctype, doc.name, "posted", posted, "due", due, "outstanding", doc.outstanding_amount)
+			if late == 20 and doctype == "Sales Invoice":
+				pe = get_payment_entry(doctype, doc.name, party_amount=500)
+				pe.reference_no, pe.reference_date = "ZZ-PART", today()
+				pe.insert()
+				pe.submit()
+				print("  part payment", pe.name, pe.paid_amount)
+	frappe.db.commit()
+
+
+def books():
+	"""Reports check: the same figures straight from the GL Entry and invoice tables, without ERPNext's
+	reports, as one line of JSON for reports.mjs to compare the screens with."""
+	balances = frappe.db.sql(
+		"""select a.account_name, a.root_type, round(sum(g.debit - g.credit), 2) as net
+		from `tabGL Entry` g join `tabAccount` a on a.name = g.account
+		where g.company = %s and g.is_cancelled = 0 group by a.name having net != 0""",
+		COMPANY,
+		as_dict=True,
+	)
+	totals = frappe._dict()
+	for b in balances:
+		totals[b.root_type] = flt(totals.get(b.root_type, 0) + b.net, 2)
+	out = {
+		"accounts": {b.account_name: b.net for b in balances},
+		"roots": totals,
+		"debit": flt(frappe.db.sql("select sum(debit) from `tabGL Entry` where company = %s and is_cancelled = 0", COMPANY)[0][0], 2),
+		"profit": flt(-(totals.get("Income") or 0) - (totals.get("Expense") or 0), 2),
+	}
+	for doctype in ("Sales Invoice", "Purchase Invoice"):
+		out[doctype] = dict(
+			frappe.get_all(
+				doctype, filters={"docstatus": 1, "outstanding_amount": ["!=", 0]}, fields=["name", "outstanding_amount"], as_list=True
+			)
+		)
+	print("BOOKS " + json.dumps(out))
