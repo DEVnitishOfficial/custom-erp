@@ -43,6 +43,18 @@ export const ITEM_PRICE_ROLES = ["Sales Master Manager"];
 /** Item Tax Template: read, which picking one needs (Item Manager can't, in Desk either). */
 export const ITEM_TAX_READ_ROLES = ["Accounts User", "Accounts Manager", "System Manager"];
 
+/* Reports (D32): the roles on ERPNext's Report documents */
+
+/** Trial Balance, Profit and Loss Statement, Balance Sheet, General Ledger. */
+export const LEDGER_REPORT_ROLES = ["Accounts User", "Accounts Manager", "Auditor"];
+/** Accounts Receivable. */
+export const RECEIVABLES_REPORT_ROLES = ["Accounts User", "Accounts Manager"];
+/**
+ * Accounts Payable. The report also lists Purchase User, but it reads Journal Entry, which
+ * that role can't, so ERPNext refuses it (in Desk too).
+ */
+export const PAYABLES_REPORT_ROLES = ["Accounts User", "Accounts Manager", "Auditor"];
+
 export function hasAnyRole(session: AppSession | null, roles: string[]): boolean {
   return !!session && session.roles.some((role) => roles.includes(role));
 }

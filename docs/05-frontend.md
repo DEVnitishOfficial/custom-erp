@@ -33,7 +33,7 @@ web/
 │   │   │   │   ├── orders/       purchase orders: list, new/, [name]/, the order form
 │   │   │   │   ├── receipts/     expected goods + goods receipts: list, new/ (?order=), [name]/, the receipt form
 │   │   │   │   └── bills/        purchase bills with TDS: list, new/ (?receipt= or ?order=), [name]/, the bill form
-│   │   │   ├── _transaction/     shared by every sales and buying document: list page, loader, draft hook, actions, items, summary, roles
+│   │   │   ├── _transaction/     shared by every sales and buying document: list page, loader, draft hook, actions, items, summary, roles, voucher links
 │   │   │   ├── payments/
 │   │   │   │   ├── receivables/  what customers owe + receive a payment (?invoice= from "Record payment")
 │   │   │   │   ├── payables/     what we owe suppliers + pay a supplier (?bill= from "Pay supplier")
@@ -43,7 +43,12 @@ web/
 │   │   │   │   ├── items/        Items list + add dialog, [name]/ (details, stock by warehouse)
 │   │   │   │   ├── warehouses/   a card per warehouse + add dialog
 │   │   │   │   ├── ledger/       ERPNext's Stock Ledger report (?item=, ?warehouse=)
-│   │   │   │   └── _stock/       shared: types, stock status, voucher links
+│   │   │   │   └── _stock/       shared: types, stock status
+│   │   │   ├── reports/
+│   │   │   │   ├── page.tsx      a card for each report the user may open
+│   │   │   │   ├── profit-and-loss/, balance-sheet/, trial-balance/, receivables/, payables/
+│   │   │   │   ├── general-ledger/  (?account=, ?from=, ?to=, ?party_type=, ?party=)
+│   │   │   │   └── _reports/     the list of reports (titles, roles), period filter, statement, ageing
 │   │   │   └── [...slug]/        placeholder for every menu page without a screen yet
 │   │   ├── login/page.tsx        "/login": login (Lumen screen 7)
 │   │   └── design-system/        "/design-system" (+ /shell, /setup): preview of the design system (development only)
@@ -285,7 +290,7 @@ Always use **relative URLs** (`/api/method/...`), never `http://localhost:8000`:
 | `useDocCounts(doctype, filtersList, orFilters)` | Counts on status tabs | One count per filter set, in the same order |
 | `useDocSum(doctype, field, filters)` | A total, e.g. what customers owe | Reloads with the DocType's lists |
 | `useDocSumsBy(doctype, field, groupBy, filters)`, `useDocCountsBy(doctype, groupBy, filters)` | A total or a count per value, e.g. stock value per warehouse | One grouped query |
-| `useReport(name, filters)` | One of ERPNext's script reports, e.g. "Stock Ledger" | `data.columns`, `data.result`. Not refreshed by saves on other screens |
+| `useReport(name, filters)` | One of ERPNext's script reports, e.g. "Stock Ledger" | `data.columns`, `data.result`, `data.total` (Frappe's total row), `data.summary` (headline figures), `data.message`. Not refreshed by saves on other screens |
 | `useDoc(doctype, name)` | A document page | The whole document with child tables |
 | `useSaveDoc(doctype)` | Create or update | `save.mutate(doc, { onSuccess })`, `save.isPending`, `save.error`. Send the document as Frappe returned it, including `modified` |
 | `useSubmitDoc`, `useCancelDoc`, `useDeleteDoc` | Document actions | |
@@ -303,7 +308,7 @@ After any change, the returned document goes into the cache (its page shows it a
 | `getList`, `getCount` | `frappe.client.get_list`, `frappe.client.get_count` (with `orFilters`, the count uses `get_list` with `{"COUNT": "*"}`: Frappe v16 rejects `count(name)` written as text) |
 | `getSum(doctype, field, filters)` | `frappe.client.get_list` with `{"SUM": field, "as": "total"}` |
 | `getSumsBy`, `getCountsBy` | The same with `group_by` |
-| `runReport(name, filters)` | `frappe.desk.query_report.run`. Filters in the report's own format (v16: `item_code` and `warehouse` of the Stock Ledger are lists). Prepared reports (Stock Balance) are not supported yet |
+| `runReport(name, filters)` | `frappe.desk.query_report.run`. Filters in the report's own format (v16: `item_code` and `warehouse` of the Stock Ledger are lists). Frappe's own total row comes as a plain list at the end; it is returned apart, as `total`. Prepared reports (Stock Balance) are not supported yet |
 | `getDoc`, `getValue` | `frappe.client.get`, `frappe.client.get_value` |
 | `saveDoc` | `frappe.client.save`: creates when there is no name, updates otherwise |
 | `submitDoc`, `cancelDoc`, `deleteDoc` | `frappe.client.submit`, `cancel`, `delete` |
@@ -455,6 +460,33 @@ The shared parts are in `src/app/(app)/_transaction/`, used by selling and buyin
 | Item Manager | yes | no | no | yes |
 | Accounts Manager | not in the menu | no | yes | no |
 
+### Reports
+
+`src/app/(app)/reports/` (Lumen screen 35). Each screen runs one of ERPNext's own reports with Desk's default filters and shows what it returns. Decision: [D32](06-decisions.md#d32--reports-are-erpnexts-own-shown-in-our-design).
+
+| Screen | ERPNext report | Filters |
+| --- | --- | --- |
+| `/reports/profit-and-loss` | Profit and Loss Statement | fiscal year, dates, one column or by half-year, quarter, month |
+| `/reports/balance-sheet` | Balance Sheet | the same |
+| `/reports/trial-balance` | Trial Balance | fiscal year, dates, net or gross balances |
+| `/reports/general-ledger` | General Ledger | dates, account (a group too), customer or supplier |
+| `/reports/receivables` | Accounts Receivable | as on date, customer |
+| `/reports/payables` | Accounts Payable | as on date, supplier |
+
+- **The list of reports** is in `_reports/reports.ts`: title, description, path and roles. The hub, the menu entry and the breadcrumb read it. Add a report there.
+- **Period:** `usePeriod()` starts with the whole fiscal year that contains the server's today, as Desk does. The dates stay inside the year, because ERPNext moves dates outside it.
+- **Drill down:** an account opens its general ledger for the same period; a customer or supplier in an ageing report opens theirs; a voucher opens our screen when there is one (`_transaction/vouchers.ts`).
+- **Trial balance, net or gross:** with "Net balances" (Desk's default) ERPNext sets debits off against credits inside each group, so the Total row adds the main groups' net balances and is smaller than the sum of the accounts. "Gross balances" shows everything debited and credited.
+- **Ageing** is by due date: Not due, 0–30, 31–60, 61–90, 91–120 and over 120 days. A payment not matched to an invoice shows as a negative amount.
+- **Export** downloads the report as CSV with plain numbers.
+- **Wide tables:** `pinned: true` on a DataTable column keeps it in view while the others scroll sideways.
+
+| | Profit and loss, Balance sheet, Trial balance, General ledger | Receivables | Payables |
+| --- | --- | --- | --- |
+| Accounts User, Accounts Manager | yes | yes | yes |
+| Auditor | yes (no customer or supplier filter) | no | yes |
+| Purchase User | no | no | no (see D32) |
+
 ### Low-level helpers
 
 | Helper | Use |
@@ -502,7 +534,7 @@ Every signed-in page is in `src/app/(app)/` and gets the Lumen frame (sidebar, t
                           └─ System User ────────────► sidebar with the menu for their roles
 ```
 
-- **The menu** is in `(app)/navigation.tsx`. Each entry lists the ERPNext roles that see it; a parent shows when one of its children does. Example: a user with only Sales User sees Home, Sales (Overview, Quotations, Orders, Delivery, Customers) and Reports; Invoices is for Accounts User and Accounts Manager, because ERPNext gives sales roles no access to Sales Invoice. Hiding a menu entry is not security: Frappe checks permissions on every call.
+- **The menu** is in `(app)/navigation.tsx`. Each entry lists the ERPNext roles that see it; a parent shows when one of its children does. Example: a user with only Sales User sees Home, Sales (Overview, Quotations, Orders, Delivery, Customers); Invoices is for Accounts User and Accounts Manager, because ERPNext gives sales roles no access to Sales Invoice. Hiding a menu entry is not security: Frappe checks permissions on every call.
 - **The user menu** (bottom of the sidebar): Log out, and "Open ERPNext Desk" for System Managers.
 - **`useSession()`** gives a page the user, roles, company, currency, `today` and `csrf_token`. It is `null` for a moment while Frappe answers; show `<PageSkeleton />` then. The frame always renders the page, so its static parts appear at once and Next.js can prefetch it.
 - **Placeholder pages.** Every menu link without a screen shows "This screen is being built" (`(app)/[...slug]/page.tsx`). A real screen added at, for example, `(app)/sales/invoices/page.tsx` takes over that URL by itself. An unknown URL shows the 404 page (the status is 200, because the check runs in streamed content).
@@ -543,5 +575,6 @@ The dev server (`npm run dev`) starts by itself in the `web` container. To see i
 - Buying, step 2: Goods receipt (expected goods, accepted and rejected quantities, rejected warehouse, cancel).
 - Buying, step 3: Bills with TDS (from a receipt, an order or blank; TDS shown while typing) and Payables (pay suppliers against bills).
 - Inventory: Items, Warehouses and the Stock ledger report.
-- Not built in Phase 1 screens yet: Requisitions (Material Request), Sales and Buying overviews, the home dashboard, GST and TDS, Reports, Settings, the onboarding wizard. The menu shows them as placeholders. The plan for each is in [12 – Status and handover](12-status-and-handover.md#what-is-left-module-by-module).
+- Reports: Profit and loss, Balance sheet, Trial balance, General ledger, Receivables and Payables ageing.
+- Not built in Phase 1 screens yet: Requisitions (Material Request), Sales and Buying overviews, the home dashboard, GST and TDS, Settings, the onboarding wizard. The menu shows them as placeholders. The plan for each is in [12 – Status and handover](12-status-and-handover.md#what-is-left-module-by-module).
 - Screens are built the hybrid way: key screens hand-designed, the rest drawn from ERPNext's form definitions. See [D21](06-decisions.md#d21--screens-are-built-the-hybrid-way).

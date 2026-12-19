@@ -375,3 +375,21 @@ None right now. "How screens are built" was decided on 2026-12-16: see [D21](#d2
   - **Our own backend API for stock status tabs:** more code to keep, for a filter; revisit when a client has many items.
   - **The Stock Balance report for the lists:** it is a prepared report (runs in the background), so the numbers would be late. It is used to check ours.
 - **Known limit:** the totals on Items cover the warehouses of every company the user can see. Warehouses and the ledger are for the user's company.
+
+## D32 – Reports are ERPNext's own, shown in our design
+
+**Date:** 2026-12-19 · **Status:** decided
+
+- **Decision:**
+  - Each report screen runs ERPNext's report (`frappe.desk.query_report.run`) with Desk's default filters and shows its rows, total rows and headline figures. Nothing is added up in the browser.
+  - The columns of Profit and loss and Balance sheet come from the report, one per period.
+  - The Trial balance offers ERPNext's own choice between net and gross balances.
+  - Menu and cards follow the roles on ERPNext's Report documents, except Payables for Purchase User.
+- **Why:**
+  - Accountants compare with Desk and with their CA's books; the same report with the same filters gives the same numbers.
+  - With net balances, ERPNext sets debits off against credits within each main group (`prepare_opening_closing`, `erpnext/accounts/report/trial_balance/trial_balance.py:596`), so its Total row is not the sum of the accounts. People checking a trial balance expect that sum, so the gross view is one choice away.
+  - The Accounts Payable report lists Purchase User, but it also reads Journal Entry (`erpnext/accounts/report/accounts_receivable/accounts_receivable.py:721`), which that role can't; ERPNext answers "Insufficient Permission for Journal Entry", in Desk too.
+- **Rejected:**
+  - **Our own report queries in the backend:** a second set of accounting rules to keep equal to ERPNext's.
+  - **Lumen's Sales and Purchase cards and the "Sales vs period" chart for now:** they are sales analysis, and come with the Sales and Purchases overviews. The GST and TDS cards come with those screens.
+- **Known limits:** the general ledger loads the whole period and is paged in the browser, so a long period on a busy site is slow: pick an account or shorter dates. Cost centre, project and currency filters are in Desk only.

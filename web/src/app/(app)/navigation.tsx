@@ -13,6 +13,8 @@ import type { ReactNode } from "react";
 
 import type { Crumb, SidebarGroup, SidebarItem, SidebarLink } from "@/components/brand";
 
+import { REPORT_ROLES, REPORTS } from "./reports/_reports/reports";
+
 /*
  * The app menu, in one place (Lumen's sidebar, Phase 1 modules).
  *
@@ -99,7 +101,7 @@ export const APP_NAV: NavGroup[] = [
   {
     label: "Workspace",
     items: [
-      { label: "Reports", href: "/reports", icon: <BarChart3 /> },
+      { label: "Reports", href: "/reports", icon: <BarChart3 />, roles: REPORT_ROLES },
       { label: "Settings", href: "/settings", icon: <Settings2 />, roles: ["System Manager"] },
     ],
   },
@@ -164,7 +166,8 @@ export function breadcrumbFor(path: string): Crumb[] {
   const crumbs = [...best.crumbs];
   if (path !== best.href) {
     const last = decodeURIComponent(path.split("/").at(-1) ?? "");
-    crumbs.push({ label: last === "new" ? "New" : last });
+    const report = REPORTS.find((r) => r.href === path);
+    crumbs.push({ label: report?.title ?? (last === "new" ? "New" : last) });
   }
   return crumbs;
 }

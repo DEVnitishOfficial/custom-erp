@@ -153,8 +153,20 @@ export function getCountsBy(
 /** A column of a report, as ERPNext describes it. */
 export type ReportColumn = { fieldname: string; label: string; fieldtype?: string; options?: string };
 
-/** What a report returns: its columns and rows (one object per row, keyed by fieldname). */
-export type ReportResult<R = Record<string, unknown>> = { columns: ReportColumn[]; result: R[] };
+/** A headline figure some reports add, e.g. "Total Income" of the profit and loss. */
+export type ReportSummary = { label: string; value: number | string; datatype?: string; currency?: string };
+
+/** What a report returns. */
+export type ReportResult<R = Record<string, unknown>> = {
+  columns: ReportColumn[];
+  /** One object per row, keyed by fieldname. */
+  result: R[];
+  /** The total row Frappe adds to reports with "Add Total Row" (e.g. Accounts Receivable). */
+  total?: Record<string, unknown>;
+  summary: ReportSummary[];
+  /** A remark of the report's, e.g. "Previous Financial Year is not closed". */
+  message?: string;
+};
 
 /**
  * Run one of ERPNext's script reports, as Desk's report view does
@@ -169,11 +181,24 @@ export function runReport<R = Record<string, unknown>>(
   filters: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<ReportResult<R>> {
-  return frappeGet<ReportResult<R>>(
+  type Raw = { columns?: ReportColumn[]; result?: (R | unknown[])[]; report_summary?: ReportSummary[]; message?: unknown };
+  return frappeGet<Raw>(
     "frappe.desk.query_report.run",
     { report_name: reportName, filters, ignore_prepared_report: 0 },
     { signal },
-  ).then((r) => ({ columns: r.columns ?? [], result: r.result ?? [] }));
+  ).then((r) => {
+    const columns = r.columns ?? [];
+    const rows = r.result ?? [];
+    // Frappe's own total row is a plain list in column order, not an object (query_report.py, add_total_row).
+    const last = rows.at(-1);
+    return {
+      columns,
+      result: rows.filter((row): row is R => !Array.isArray(row)),
+      total: Array.isArray(last) ? Object.fromEntries(columns.map((c, i) => [c.fieldname, last[i]])) : undefined,
+      summary: r.report_summary ?? [],
+      message: typeof r.message === "string" ? r.message : undefined,
+    };
+  });
 }
 
 /** One whole document with its child tables: frappe.client.get. */

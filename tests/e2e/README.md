@@ -19,6 +19,7 @@ Making them a proper suite (Playwright Test, fixtures, CI) is listed as open wor
 | `pr.mjs` | buy, stock | Goods receipt: accepted and rejected quantities, rejected warehouse |
 | `bill.mjs` | buy, acct, buyacct | Bills: no TDS below threshold, TDS 10% on consulting, bill no./date required, pay from the bill, Payables totals |
 | `stock.mjs` | item, itemplus, stock, stockmgr | Inventory, in two phases (`add`, then `zz_e2e.transfer`, then `view`; see the top of the script): add an item and a warehouse, GST and selling rate by role, stock and low stock, ledger filters, opening row and export, mobile width |
+| `reports.mjs` | acct, mgr, audit, buy, sales | Reports: every figure against the GL Entry and invoice tables, drill down, export, periods, net and gross, roles, mobile width. After the end-to-end example; needs `zz_e2e.unpaid` and `books.json` (see the top of the script) |
 | `cycle-buy.mjs` | buy, acct, buyacct | The buying half of the end-to-end example (needs `zz_e2e.setup` first) |
 | `cycle-sell.mjs` | sales, acct | The selling half of the example (needs `zz_e2e.manufacture` first) |
 
@@ -27,13 +28,14 @@ Making them a proper suite (Playwright Test, fixtures, CI) is listed as open wor
 `backend-helpers/` has two Python files that run inside our Frappe app. They are **not** part of the app: copy one into `custom_erp_backend/custom_erp_backend/` while you use it, then delete it again. Don't commit them to the backend repo.
 
 - `zz_mkuser.py`
-  - `make`: creates the local test users `sales.e2e@example.com`, `acct.e2e@…`, `mgr.e2e@…`, `buy.e2e@…`, `pmaster.e2e@…`, `stock.e2e@…`, `buyacct.e2e@…`, `mfg.e2e@…`, `item.e2e@…`, `itemplus.e2e@…` and `stockmgr.e2e@…`, each with only its ERPNext roles. They share one dev-only password, set in the file and used by the scripts.
+  - `make`: creates the local test users `sales.e2e@example.com`, `acct.e2e@…`, `mgr.e2e@…`, `buy.e2e@…`, `pmaster.e2e@…`, `stock.e2e@…`, `buyacct.e2e@…`, `mfg.e2e@…`, `item.e2e@…`, `itemplus.e2e@…`, `stockmgr.e2e@…` and `audit.e2e@…`, each with only its ERPNext roles. They share one dev-only password, set in the file and used by the scripts.
   - `drop`: cancels and deletes every document those users created, then deletes the users.
 - `zz_e2e.py`
   - `setup`: raw materials (WOOD-TOP, STEEL-LEG, SCREW-KIT), the finished STUDY-TABLE and its BOM.
   - `manufacture`: a Work Order for 10 tables, then the material transfer and the manufacture, as `mfg.e2e`.
   - `report`: what the cycle posted: GL by account, trial balance, P&L, and stock ledger against the stock accounts.
   - `transfer`, `reorder`, `stock_balance`: for `stock.mjs`: move stock between warehouses, set a reorder level (0 removes it), and compare ERPNext's Stock Balance report with the Bins our screens read.
+  - `unpaid`, `books`: for `reports.mjs`: unpaid invoices and bills of different ages, and the books read straight from the tables, as JSON.
 
 Run them from your laptop terminal (dev container running):
 
