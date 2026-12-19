@@ -12,6 +12,9 @@ USERS = {
 	"stock.e2e@example.com": ("Stock", "Tester", ["Stock User"]),
 	"buyacct.e2e@example.com": ("Purchase", "Accounts", ["Purchase User", "Accounts User"]),
 	"mfg.e2e@example.com": ("Factory", "Tester", ["Manufacturing Manager", "Manufacturing User", "Stock User"]),
+	"item.e2e@example.com": ("Item", "Manager", ["Item Manager"]),
+	"stockmgr.e2e@example.com": ("Stock", "Manager", ["Stock Manager"]),
+	"itemplus.e2e@example.com": ("Item", "Pricing", ["Item Manager", "Sales Master Manager", "Accounts User"]),
 }
 PASSWORD = "Sales-Test-2026!"
 # Newest links first: payments before invoices, invoices before deliveries and receipts...
@@ -29,6 +32,10 @@ DOCTYPES = (
 	"Quotation",
 	"BOM",
 	"Supplier",
+	# Masters last: an item or warehouse can only go once nothing refers to it.
+	"Item Price",
+	"Item",
+	"Warehouse",
 )
 
 
@@ -52,6 +59,9 @@ def drop():
 			if doc.docstatus == 1:
 				doc.flags.ignore_links = True
 				doc.cancel()
+			if doctype == "Warehouse":
+				# ERPNext keeps a warehouse while even a cancelled ledger row names it.
+				frappe.db.delete("Stock Ledger Entry", {"warehouse": name, "is_cancelled": 1})
 			frappe.delete_doc(doctype, name, force=True, ignore_permissions=True)
 			print("deleted", doctype, name)
 	for email in owners:

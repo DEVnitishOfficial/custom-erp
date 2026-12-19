@@ -18,12 +18,14 @@ import {
   deleteDoc,
   type Filter,
   getCount,
+  getCountsBy,
   getDoc,
   getList,
   getSum,
   getSumsBy,
   type ListParams,
   makeMappedDoc,
+  runReport,
   saveDoc,
   submitDoc,
 } from "./frappe-docs";
@@ -120,6 +122,36 @@ export function useDocSumsBy(doctype: string, field: string, groupBy: string, fi
   return useQuery({
     queryKey: [...docKeys.lists(doctype), "sums", field, groupBy, filters] as const,
     queryFn: ({ signal }) => getSumsBy(doctype, field, groupBy, filters, signal),
+    enabled,
+  });
+}
+
+/** How many rows match per value of a field (e.g. items in stock per warehouse). Refreshes with the DocType's lists. */
+export function useDocCountsBy(doctype: string, groupBy: string, filters?: Filter[], enabled = true) {
+  return useQuery({
+    queryKey: [...docKeys.lists(doctype), "counts", groupBy, filters] as const,
+    queryFn: ({ signal }) => getCountsBy(doctype, groupBy, filters, signal),
+    enabled,
+  });
+}
+
+/**
+ * One of ERPNext's script reports, e.g. the Stock Ledger, run on the server with
+ * these filters. While new filters load, the old rows stay on screen.
+ *   const ledger = useReport<LedgerRow>("Stock Ledger", { company, from_date, to_date });
+ *   ledger.data?.result
+ * Reports are filed under "report", not under a DocType, so they refresh when the
+ * page is opened again or the window regains focus, not after a save elsewhere.
+ */
+export function useReport<R = Record<string, unknown>>(
+  reportName: string,
+  filters: Record<string, unknown>,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ["report", reportName, filters] as const,
+    queryFn: ({ signal }) => runReport<R>(reportName, filters, signal),
+    placeholderData: keepPreviousData,
     enabled,
   });
 }

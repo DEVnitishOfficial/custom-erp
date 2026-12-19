@@ -30,6 +30,7 @@ const SALES = ["Sales User", "Sales Manager", "Sales Master Manager"];
 const PURCHASE = ["Purchase User", "Purchase Manager", "Purchase Master Manager"];
 const STOCK = ["Stock User", "Stock Manager", "Item Manager"];
 const ACCOUNTS = ["Accounts User", "Accounts Manager"];
+const STOCK_LEDGER = ["Stock User", "Accounts Manager"];
 
 type NavLink = SidebarLink & { roles?: string[] };
 type NavItem = NavLink & { icon: ReactNode; children?: NavLink[] };
@@ -66,7 +67,17 @@ export const APP_NAV: NavGroup[] = [
           { label: "Suppliers", href: "/buying/suppliers", roles: [...PURCHASE, ...ACCOUNTS] },
         ],
       },
-      { label: "Inventory", href: "/stock", icon: <Package />, roles: STOCK },
+      {
+        label: "Inventory",
+        href: "/stock",
+        icon: <Package />,
+        children: [
+          { label: "Items", href: "/stock/items", roles: STOCK },
+          { label: "Warehouses", href: "/stock/warehouses", roles: STOCK },
+          // The Stock Ledger report's own roles (ERPNext's Report "Stock Ledger").
+          { label: "Stock ledger", href: "/stock/ledger", roles: STOCK_LEDGER },
+        ],
+      },
       {
         label: "Payments",
         href: "/payments",

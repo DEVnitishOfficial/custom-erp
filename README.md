@@ -4,11 +4,12 @@ Tyloones' product on **ERPNext v16**: a Next.js frontend, with ERPNext (plus Ind
 
 This README is only about **setting up and running** the project on your machine. To understand what we are building, how it fits together and why we made each choice, read the [documentation](docs/README.md).
 
-> **Taking over this project?** Status on 2026-12-17:
+> **Taking over this project?** Status on 2026-12-19:
 > - **Done:** the Phase 1 transaction screens and their flow end to end:
 >   - **selling:** Customers, Quotations, Sales Orders, Delivery, Sales Invoices, Receivables;
->   - **buying:** Suppliers, Purchase Orders, Goods receipt, Bills with TDS, Payables.
-> - **Left:** Inventory, Reports, GST and TDS (e-invoice, e-way bill, GSTR-1), Purchase requisitions, dashboards, the onboarding wizard, automated tests in CI, deployment, WhatsApp. Phase 2 is manufacturing.
+>   - **buying:** Suppliers, Purchase Orders, Goods receipt, Bills with TDS, Payables;
+>   - **inventory:** Items, Warehouses, Stock ledger.
+> - **Left:** Reports, GST and TDS (e-invoice, e-way bill, GSTR-1), Purchase requisitions, dashboards, the onboarding wizard, automated tests in CI, deployment, WhatsApp. Phase 2 is manufacturing.
 >
 > Every screen, what each remaining module needs and how to build it are in **[docs/12 – Status and handover](docs/12-status-and-handover.md)**. To continue with Claude Code, start the session with **[docs/13 – Context for Claude](docs/13-context-for-claude.md)**.
 
