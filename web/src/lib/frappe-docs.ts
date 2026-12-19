@@ -55,6 +55,11 @@ export type ListParams = {
   start?: number;
   /** Rows per page. 0 returns everything; avoid that on big lists. */
   pageLength?: number;
+  /**
+   * For a child table (e.g. "Item Reorder"): the parent DocType ("Item"). Frappe then
+   * checks read permission on the parent, as it does for the child rows of a form.
+   */
+  parent?: string;
 };
 
 /* ── Reading ────────────────────────────────────────────────────────────── */
@@ -71,6 +76,7 @@ export function getList<T extends object = DocBase>(params: ListParams, signal?:
       order_by: params.orderBy,
       limit_start: params.start ?? 0,
       limit_page_length: params.pageLength ?? 20,
+      parent: params.parent,
     },
     { signal },
   );
@@ -125,6 +131,49 @@ export function getSumsBy(
     { doctype, fields: [groupBy, { SUM: field, as: "total" }], filters, group_by: groupBy, limit_page_length: 0 },
     { signal },
   ).then((rows) => Object.fromEntries(rows.map((r) => [String(r[groupBy]), Number(r.total ?? 0)])));
+}
+
+/**
+ * How many rows match, per value of a field, e.g. items in stock per warehouse:
+ *   getCountsBy("Bin", "warehouse", [["actual_qty", ">", 0]])  → { "Stores - TD": 4, ... }
+ */
+export function getCountsBy(
+  doctype: string,
+  groupBy: string,
+  filters?: Filters,
+  signal?: AbortSignal,
+): Promise<Record<string, number>> {
+  return frappeGet<Record<string, unknown>[]>(
+    "frappe.client.get_list",
+    { doctype, fields: [groupBy, { COUNT: "*", as: "count" }], filters, group_by: groupBy, limit_page_length: 0 },
+    { signal },
+  ).then((rows) => Object.fromEntries(rows.map((r) => [String(r[groupBy]), Number(r.count ?? 0)])));
+}
+
+/** A column of a report, as ERPNext describes it. */
+export type ReportColumn = { fieldname: string; label: string; fieldtype?: string; options?: string };
+
+/** What a report returns: its columns and rows (one object per row, keyed by fieldname). */
+export type ReportResult<R = Record<string, unknown>> = { columns: ReportColumn[]; result: R[] };
+
+/**
+ * Run one of ERPNext's script reports, as Desk's report view does
+ * (frappe.desk.query_report.run). The report checks its own roles and the
+ * user's permissions, and does all the calculating:
+ *   runReport("Stock Ledger", { company, from_date, to_date, item_code: ["CHAIR-ERGO"] })
+ * Filter names and formats are the report's own (see its .js file in ERPNext).
+ * "Prepared" reports (run in the background, e.g. Stock Balance) are not supported yet.
+ */
+export function runReport<R = Record<string, unknown>>(
+  reportName: string,
+  filters: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<ReportResult<R>> {
+  return frappeGet<ReportResult<R>>(
+    "frappe.desk.query_report.run",
+    { report_name: reportName, filters, ignore_prepared_report: 0 },
+    { signal },
+  ).then((r) => ({ columns: r.columns ?? [], result: r.result ?? [] }));
 }
 
 /** One whole document with its child tables: frappe.client.get. */

@@ -3,6 +3,7 @@
 setup: masters for the example (raw materials, a finished Study Table, its BOM).
 manufacture: Work Order -> Material Transfer for Manufacture -> Manufacture, as mfg.e2e.
 report: what the whole cycle posted (GL by account, trial balance check, P&L, stock).
+transfer, reorder, stock_balance: for the inventory check (stock.mjs).
 """
 
 import json
@@ -196,3 +197,49 @@ def report():
 		COMPANY,
 	)[0][0]
 	print(f"  stock value (ledger) {flt(sv):,.2f} vs stock accounts (GL) {flt(gl_stock):,.2f} match={abs(flt(sv) - flt(gl_stock)) < 0.01}")
+
+
+def transfer(item, qty, source, target):
+	"""Inventory check: move stock between two warehouses (Stock Entry, Material Transfer), as stock.e2e,
+	so zz_mkuser.drop removes it again. Example:
+	bench --site dev.localhost execute custom_erp_backend.zz_e2e.transfer --args '["CHAIR-ERGO", 5, "Stores - TD", "ZZ Pune depot - TD"]'
+	"""
+	frappe.set_user("stock.e2e@example.com")
+	se = frappe.get_doc(
+		{
+			"doctype": "Stock Entry",
+			"stock_entry_type": "Material Transfer",
+			"company": COMPANY,
+			"items": [{"item_code": item, "qty": flt(qty), "s_warehouse": source, "t_warehouse": target}],
+		}
+	)
+	se.insert()
+	se.submit()
+	frappe.db.commit()
+	print(se.name)
+
+
+def reorder(item, warehouse, level, qty=0):
+	"""Inventory check: set (or, with level 0, remove) an item's reorder level in a warehouse."""
+	doc = frappe.get_doc("Item", item)
+	doc.reorder_levels = [r for r in doc.reorder_levels if r.warehouse != warehouse]
+	if flt(level):
+		doc.append(
+			"reorder_levels",
+			{"warehouse": warehouse, "warehouse_reorder_level": flt(level), "warehouse_reorder_qty": flt(qty) or flt(level), "material_request_type": "Purchase"},
+		)
+	doc.save()
+	frappe.db.commit()
+	print(item, warehouse, [(r.warehouse, r.warehouse_reorder_level) for r in doc.reorder_levels])
+
+
+def stock_balance():
+	"""Inventory check: ERPNext's Stock Balance report (as Desk shows it) next to the Bin totals our screens read."""
+	from erpnext.stock.report.stock_balance.stock_balance import execute
+
+	fy = frappe.get_all("Fiscal Year", fields=["year_start_date"], order_by="year_start_date desc", limit=1)[0]
+	_, rows = execute(frappe._dict(company=COMPANY, from_date=fy.year_start_date, to_date=frappe.utils.today()))[:2]
+	for r in rows:
+		bin_qty, bin_val = frappe.db.get_value("Bin", {"item_code": r["item_code"], "warehouse": r["warehouse"]}, ["actual_qty", "stock_value"]) or (0, 0)
+		ok = abs(flt(r["bal_qty"]) - flt(bin_qty)) < 0.001 and abs(flt(r["bal_val"]) - flt(bin_val)) < 0.01
+		print(f"  {r['item_code']:<11} {r['warehouse']:<22} report {flt(r['bal_qty']):>6} {flt(r['bal_val']):>12,.2f}   bin {flt(bin_qty):>6} {flt(bin_val):>12,.2f}   match={ok}")

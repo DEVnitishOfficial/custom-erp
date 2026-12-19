@@ -39,6 +39,11 @@ web/
 │   │   │   │   ├── payables/     what we owe suppliers + pay a supplier (?bill= from "Pay supplier")
 │   │   │   │   ├── [name]/       one payment: details, allocation, cancel
 │   │   │   │   └── _payment/     shared by Receivables and Payables: the payment form, the payments list, sides
+│   │   │   ├── stock/
+│   │   │   │   ├── items/        Items list + add dialog, [name]/ (details, stock by warehouse)
+│   │   │   │   ├── warehouses/   a card per warehouse + add dialog
+│   │   │   │   ├── ledger/       ERPNext's Stock Ledger report (?item=, ?warehouse=)
+│   │   │   │   └── _stock/       shared: types, stock status, voucher links
 │   │   │   └── [...slug]/        placeholder for every menu page without a screen yet
 │   │   ├── login/page.tsx        "/login": login (Lumen screen 7)
 │   │   └── design-system/        "/design-system" (+ /shell, /setup): preview of the design system (development only)
@@ -52,6 +57,7 @@ web/
 │   │       ├── data/             DataTable, StatusPill, StatusTabs, ItemsTable, TotalsPanel...
 │   │       └── layout/           AppShell, Sidebar, TopBar, Page, PageHeader, Card, FocusShell...
 │   └── lib/
+│       ├── csv.ts                downloadCsv: "Export" buttons
 │       ├── cn.ts                 joins Tailwind classes, knows our token names
 │       ├── format.ts             Indian numbers (₹1,23,456.00) and dates (dd-mm-yyyy)
 │       ├── gstin.ts              GSTIN check, same rules as India Compliance
@@ -278,6 +284,8 @@ Always use **relative URLs** (`/api/method/...`), never `http://localhost:8000`:
 | `useDocCount(params)` | One count | |
 | `useDocCounts(doctype, filtersList, orFilters)` | Counts on status tabs | One count per filter set, in the same order |
 | `useDocSum(doctype, field, filters)` | A total, e.g. what customers owe | Reloads with the DocType's lists |
+| `useDocSumsBy(doctype, field, groupBy, filters)`, `useDocCountsBy(doctype, groupBy, filters)` | A total or a count per value, e.g. stock value per warehouse | One grouped query |
+| `useReport(name, filters)` | One of ERPNext's script reports, e.g. "Stock Ledger" | `data.columns`, `data.result`. Not refreshed by saves on other screens |
 | `useDoc(doctype, name)` | A document page | The whole document with child tables |
 | `useSaveDoc(doctype)` | Create or update | `save.mutate(doc, { onSuccess })`, `save.isPending`, `save.error`. Send the document as Frappe returned it, including `modified` |
 | `useSubmitDoc`, `useCancelDoc`, `useDeleteDoc` | Document actions | |
@@ -294,12 +302,16 @@ After any change, the returned document goes into the cache (its page shows it a
 | --- | --- |
 | `getList`, `getCount` | `frappe.client.get_list`, `frappe.client.get_count` (with `orFilters`, the count uses `get_list` with `{"COUNT": "*"}`: Frappe v16 rejects `count(name)` written as text) |
 | `getSum(doctype, field, filters)` | `frappe.client.get_list` with `{"SUM": field, "as": "total"}` |
+| `getSumsBy`, `getCountsBy` | The same with `group_by` |
+| `runReport(name, filters)` | `frappe.desk.query_report.run`. Filters in the report's own format (v16: `item_code` and `warehouse` of the Stock Ledger are lists). Prepared reports (Stock Balance) are not supported yet |
 | `getDoc`, `getValue` | `frappe.client.get`, `frappe.client.get_value` |
 | `saveDoc` | `frappe.client.save`: creates when there is no name, updates otherwise |
 | `submitDoc`, `cancelDoc`, `deleteDoc` | `frappe.client.submit`, `cancel`, `delete` |
 | `makeMappedDoc(method, source)` | `frappe.model.mapper.make_mapped_doc`: the next document in a chain (Sales Order → Delivery Note), filled but not saved, like Desk's "Create" button |
 | `prepareDoc(doc, partyChanged)` | Our `custom_erp_backend.api.transaction.prepare`: fills and calculates a sales or buying document without saving it (see "Sales document forms") |
 | `preparePayment({ allocations, paidAmount, modeOfPayment, postingDate })` | Our `custom_erp_backend.api.payment.prepare_payment`: a Payment Entry for one party's invoices, built by ERPNext, not saved (see "Payments") |
+
+To list a child table (for example "Item Reorder"), pass `parent: "Item"`: Frappe checks read permission on the parent.
 
 Filters are Frappe's: `[["status", "=", "Unpaid"], ["posting_date", ">=", "2026-12-01"]]` or `{ customer: "Nova Systems" }`.
 
@@ -426,6 +438,23 @@ The shared parts are in `src/app/(app)/_transaction/`, used by selling and buyin
 - **Payments received**: the list of "Receive" payments; a click opens `/payments/NAME` with the details, the invoices it settled and **Cancel payment** (the invoices are open again).
 - **Payables** (`/payments/payables`, Lumen screen 25) is the same page for the other side (`PAY` in `_payment/sides.ts`): totals Payables (open bills' `outstanding_amount`, net of TDS), Due this week (due in 7 days or overdue) and TDS held (`taxes_and_charges_deducted` of submitted bills); **Pay supplier** against the supplier's open bills; **Payments made**. "Pay supplier" on a bill opens `?bill=NAME`.
 
+### Inventory: Items, Warehouses, Stock ledger
+
+`src/app/(app)/stock/` (Lumen screens 26–28). `/stock` opens Items. Decision: [D31](06-decisions.md#d31--inventory-shows-erpnexts-own-stock-figures).
+
+- **Items** (`/stock/items`): name, code and group, HSN/SAC, unit, stock in all warehouses and a status: In stock, Low stock, Out of stock, Service or Disabled. Tabs are kinds of item (All, Stock items, Services, Disabled); the search covers name, code and HSN/SAC.
+- **One item** (`/stock/items/NAME`): totals (in stock, value, reserved for sales orders, on order from suppliers), details, and one row per warehouse with the projected quantity and reorder level.
+- **Add item** (Item Manager): code, name, group, unit, HSN/SAC, keep stock or not. **GST rate** shows only to roles that read Item Tax Templates, **Selling rate** only to Sales Master Manager (ERPNext makes the Item Price from it).
+- **Warehouses** (`/stock/warehouses`): a card per warehouse of the company: items in stock, stock value, and pending dispatch (items reserved for sales orders). **Add warehouse** (Item Manager) puts it under the company's top group unless another is picked.
+- **Stock ledger** (`/stock/ledger`): ERPNext's "Stock Ledger" report for a period (default: the last 30 days), an item and a warehouse; newest first; the balance is per item and warehouse. With both an item and a warehouse, ERPNext adds the opening balance. **Export** downloads all rows of the period as CSV, oldest first. Vouchers link to our screens when we have one and the role may open it.
+
+| | Items, Warehouses | Stock figures | Stock ledger | Add |
+| --- | --- | --- | --- | --- |
+| Stock User | yes | yes | yes | no |
+| Stock Manager | yes | yes | no | no |
+| Item Manager | yes | no | no | yes |
+| Accounts Manager | not in the menu | no | yes | no |
+
 ### Low-level helpers
 
 | Helper | Use |
@@ -513,5 +542,6 @@ The dev server (`npm run dev`) starts by itself in the `web` container. To see i
 - Buying, step 1: Suppliers (GSTIN, TDS, payable, add) and Purchase Orders (supplier GST, required-by date, progress, hold, close, cancel).
 - Buying, step 2: Goods receipt (expected goods, accepted and rejected quantities, rejected warehouse, cancel).
 - Buying, step 3: Bills with TDS (from a receipt, an order or blank; TDS shown while typing) and Payables (pay suppliers against bills).
-- Not built in Phase 1 screens yet: Requisitions (Material Request), Sales and Buying overviews, the home dashboard, Inventory, GST and TDS, Reports, Settings, the onboarding wizard. The menu shows them as placeholders. The plan for each is in [12 – Status and handover](12-status-and-handover.md#what-is-left-module-by-module).
+- Inventory: Items, Warehouses and the Stock ledger report.
+- Not built in Phase 1 screens yet: Requisitions (Material Request), Sales and Buying overviews, the home dashboard, GST and TDS, Reports, Settings, the onboarding wizard. The menu shows them as placeholders. The plan for each is in [12 – Status and handover](12-status-and-handover.md#what-is-left-module-by-module).
 - Screens are built the hybrid way: key screens hand-designed, the rest drawn from ERPNext's form definitions. See [D21](06-decisions.md#d21--screens-are-built-the-hybrid-way).

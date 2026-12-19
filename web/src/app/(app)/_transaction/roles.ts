@@ -27,6 +27,22 @@ export const RECEIPT_ROLES = ["Purchase User"];
 /** Purchase Invoice (bill): create, submit and cancel are the accounts roles'; Purchase User only reads it. */
 export const BILL_ROLES = ["Accounts User", "Accounts Manager"];
 
+/* Inventory (D31) */
+
+/** Item and Warehouse: create and edit. Only Item Manager; Stock Manager and Stock User only read them. */
+export const ITEM_CREATE_ROLES = ["Item Manager"];
+/** Bin (stock per item and warehouse): read. Item Manager has no access, so it sees items without stock. */
+export const STOCK_READ_ROLES = ["Stock User", "Stock Manager", "Sales User", "Sales Manager", "Purchase User", "Purchase Manager"];
+/** The Stock Ledger report and Stock Ledger Entry: read (the report's roles). */
+export const STOCK_LEDGER_ROLES = ["Stock User", "Accounts Manager"];
+/**
+ * Item Price: create. Saving an item with a selling rate makes ERPNext add an Item Price
+ * (Item.after_insert) with the user's own permissions, so only these roles get the field.
+ */
+export const ITEM_PRICE_ROLES = ["Sales Master Manager"];
+/** Item Tax Template: read, which picking one needs (Item Manager can't, in Desk either). */
+export const ITEM_TAX_READ_ROLES = ["Accounts User", "Accounts Manager", "System Manager"];
+
 export function hasAnyRole(session: AppSession | null, roles: string[]): boolean {
   return !!session && session.roles.some((role) => roles.includes(role));
 }

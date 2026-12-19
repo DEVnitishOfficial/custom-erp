@@ -357,3 +357,21 @@ None right now. "How screens are built" was decided on 2026-12-16: see [D21](#d2
   - **Our own TDS calculation in the browser:** it would drift from what ERPNext posts.
   - **Giving Accounts User read on Purchase Order in fixtures:** Phase 1 keeps standard permissions; a client can do it in Role Permissions Manager.
 
+## D31 – Inventory shows ERPNext's own stock figures
+
+**Date:** 2026-12-19 · **Status:** decided
+
+- **Decision:**
+  - Stock per item and warehouse is read from **Bin**, which ERPNext updates on every stock movement; totals are added up by the database.
+  - Movements come from ERPNext's **Stock Ledger report** (`frappe.desk.query_report.run`), not from Stock Ledger Entry rows.
+  - "Low stock" is ERPNext's reorder rule: projected quantity at or below the warehouse's reorder level (`erpnext/stock/reorder_item.py:78`).
+  - The tabs on Items are kinds of item, not Lumen's stock statuses; the status shows on each row.
+  - Buttons and the menu follow ERPNext's DocPerm: only Item Manager adds items and warehouses; the ledger shows to the report's roles (Stock User, Accounts Manager).
+- **Why:**
+  - A Stock Reconciliation's ledger entry has quantity 0 and only the new balance. The report works out what went in or out; reading the entries would mean doing stock maths in the browser.
+  - Stock status depends on two other tables (Bin and Item Reorder), which `get_list` can't filter items by.
+  - Saving an item with a selling rate makes ERPNext create an Item Price with the user's own permissions, and Item Manager can't; so the field shows only to Sales Master Manager. Item Manager can't read Item Tax Templates either, in Desk as well.
+- **Rejected:**
+  - **Our own backend API for stock status tabs:** more code to keep, for a filter; revisit when a client has many items.
+  - **The Stock Balance report for the lists:** it is a prepared report (runs in the background), so the numbers would be late. It is used to check ours.
+- **Known limit:** the totals on Items cover the warehouses of every company the user can see. Warehouses and the ledger are for the user's company.

@@ -18,7 +18,7 @@ To work on this with Claude Code, start a session with [13 – Context for Claud
 | **Repos** | `Tyloones-Development/custom-erp` (Next.js `web/`, dev container, docs) and `Tyloones-Development/custom-erp-backend` (our Frappe app `custom_erp_backend`). See [02 – Architecture](02-architecture.md). |
 | **`main`** | Everything is merged. custom-erp `main` is at `39dd02e` (plus this handover), custom-erp-backend `main` at `7ad5b30`. No work is waiting on a branch; the old remote branches are merged and can be deleted. |
 | **Versions** | Frappe v16.65.0, ERPNext v16.63.0, India Compliance v16.12.0, Next.js 16.5.1, Node 24.24.0 (pinned; see [03](03-dev-environment.md#pinned-versions)). |
-| **Phase** | Phase 1 (order to cash and procure to pay with TDS). The **transaction screens are done**. Inventory, compliance, reports, dashboards, onboarding and deployment are not. |
+| **Phase** | Phase 1 (order to cash and procure to pay with TDS). The **transaction screens are done**, and Inventory since 2026-12-19. Compliance, reports, dashboards, onboarding and deployment are not. |
 | **Tests** | No automated tests run in CI yet. Browser scripts used to check every screen are in [`tests/e2e/`](../tests/e2e/README.md). |
 | **Deployment** | Not started. Runs only in the local dev container. |
 
@@ -95,7 +95,9 @@ The design is **Lumen**: 39 screens. They are saved in [`docs/design/lumen-scree
 | 23 | Goods receipt | `/buying/receipts` | Done |
 | 24 | Purchase bill with TDS | `/buying/bills` | Done |
 | 25 | Payables | `/payments/payables` | Done |
-| 26–28 | Items, Warehouses, Stock ledger | `/stock` (menu "Inventory") | Not built (placeholder page) |
+| 26 | Items | `/stock/items` | Done (list, item page, add dialog) |
+| 27 | Warehouses | `/stock/warehouses` | Done (cards, add dialog) |
+| 28 | Stock ledger | `/stock/ledger` | Done (ERPNext's report, filters, CSV export) |
 | 29–30 | E-invoices, E-Way Bill | none yet (menu "GST") | Not built |
 | 31 | GSTR-1 | `/gst` | Not built (placeholder page) |
 | 32 | GST reconciliation | none | Later phase (needs GSTR-2B data) |
@@ -141,16 +143,11 @@ Keep checking each new screen with a user who has only the target role. Administ
 
 The order below is a suggestion: each item lists what to build, which ERPNext pieces it uses, the roles, and what makes it done. Before starting one, run that flow in Desk (`/app`) once to see the fields and the permissions, then copy the pattern of the nearest finished screen.
 
-### 1. Inventory: Items, Warehouses, Stock ledger (Lumen 26–28)
-- **Why first:** stock users see only placeholders today.
-- **Build:**
-  - `/stock/items`: list and form for Item (code, name, group, HSN, UOM, stock item or not, GST template, price). Copy `sales/customers/` for the list with an add dialog, or `_transaction/` if a full form is needed.
-  - `/stock/warehouses`: list of Warehouse with stock value per warehouse.
-  - `/stock/ledger`: ERPNext's "Stock Ledger" and "Stock Balance" reports through `frappe.desk.query_report.run` (add a `useReport` hook in `lib/queries.ts`).
-  - The menu entry "Inventory" becomes a group with these three pages (`web/src/app/(app)/navigation.tsx`).
-- **Roles:** Stock User / Stock Manager / Item Manager (menu constant `STOCK`).
-- **Later in this module:** Stock Entry (Material Receipt, Issue, Transfer). No Lumen design.
-- **Done when:** a stock user can find an item, see its stock per warehouse and its ledger, and the numbers match Desk's Stock Balance.
+### 1. Inventory: Items, Warehouses, Stock ledger (Lumen 26–28): done 2026-12-19
+How it works: [05](05-frontend.md#inventory-items-warehouses-stock-ledger), [D31](06-decisions.md#d31--inventory-shows-erpnexts-own-stock-figures). Checked against ERPNext's Stock Balance report (`zz_e2e.stock_balance`). Still open in this module:
+- **Edit an item or warehouse** (name, HSN, reorder levels, disable): Desk for now.
+- **Stock Entry** (Material Receipt, Issue, Transfer) and Stock Reconciliation. No Lumen design.
+- **Reorder levels set on a warehouse group** don't count for "Low stock" yet.
 
 ### 2. Reports: Trial Balance, P&L, Balance Sheet (Lumen 35)
 - **Build:** `/reports` as a hub, each report through `frappe.desk.query_report.run` with company, fiscal year and dates as filters, shown with DataTable. ERPNext's report names: "Trial Balance", "Profit and Loss Statement", "Balance Sheet", "General Ledger", "Accounts Receivable", "Accounts Payable".
